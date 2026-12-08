@@ -60,6 +60,11 @@ local G=(function()
    end
    return true
   end
+  if a[1]=='gpu-limpar-log' then
+   if fs.exists('nexus_gpu.log') then fs.delete('nexus_gpu.log') end
+   if fs.exists('nexus_render.db') then fs.delete('nexus_render.db') end
+   print('Diagnosticos limpos'); return true
+  end
   if a[1]=='gpu-diagnostico' then
    print('GPU: '..tostring(gpu~=nil))
    for _,n in ipairs({'left','monitor_7','monitor_6','monitor_8'}) do
@@ -168,8 +173,18 @@ local G=(function()
    local f=fs.open('nexus_gpu.log','a'); if f then f.writeLine(msg); f.close() end
   end
   local nativeActive=false
+  local function refreshDisplay()
+   local ok,a,b=pcall(getId,n)
+   if not ok or not a or not b then diagnostic(ok and 'Sem display vinculado' or a); id=nil; info=nil; return false,false end
+   local changed=id~=a or not info
+   id,info=a,b
+   if changed then prev={} end
+   return true,changed
+  end
   q.native=function(paint,partial)
-   if not id then diagnostic('Sem display vinculado'); return false end
+   local ready,changed=refreshDisplay()
+   if not ready then return false end
+   if changed and partial then return false end
    local ok,e=pcall(function()
     local pw,ph=info.pixelWidth,info.pixelHeight
     local function R(x,y,w,h,r,g,b) gpu.fillRect(id,math.floor(x*pw/800),math.floor(y*ph/400),math.max(1,math.floor(w*pw/800)),math.max(1,math.floor(h*ph/400)),r,g,b) end
@@ -181,7 +196,7 @@ local G=(function()
    if ok then prev={} end
    local status=ok and 'NATIVE OK' or ('NATIVE ERROR '..tostring(e))
    if renderStatus[n]~=status then renderStatus[n]=status; local f=fs.open('nexus_render.db','w'); if f then for k,v in pairs(renderStatus) do f.writeLine(k..' '..v) end; f.close() end end
-   if not ok then prev={}; diagnostic(e) end; return ok
+   if not ok then prev={}; id=nil; info=nil; diagnostic(e) end; return ok
   end
   local function renderGPU(changed)
    local pw,ph=info.pixelWidth,info.pixelHeight; local cw,ch=pw/w,ph/h; local size=math.max(1,math.floor(math.min(ch*.83,cw*1.5))); local font='Monospaced'
@@ -192,7 +207,7 @@ local G=(function()
    end
    gpu.updateDisplay(id)
   end
-  q.flush=function() if nativeActive then nativeActive=false; return end; local changed={}; for j,row in ipairs(rows) do local key=table.concat(row); if prev[j]~=key then changed[#changed+1]=j; m.setCursorPos(1,j); m.blit(table.unpack(row)); prev[j]=key end end; if id and #changed>0 then local ok,e=pcall(renderGPU,changed); if not ok then diagnostic(e); prev={} end end end
+  q.flush=function() if nativeActive then nativeActive=false; return end; refreshDisplay(); local changed={}; for j,row in ipairs(rows) do local key=table.concat(row); if prev[j]~=key then changed[#changed+1]=j; m.setCursorPos(1,j); m.blit(table.unpack(row)); prev[j]=key end end; if id and #changed>0 then local ok,e=pcall(renderGPU,changed); if not ok then diagnostic(e); prev={} end end end
   active[n]=q; return q
  end
  return {wrap=wrap,setup=setup,flush=function(n) if active[n] then active[n].flush() end end,forget=function(n) active[n]=nil end}
