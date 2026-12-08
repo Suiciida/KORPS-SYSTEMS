@@ -25,6 +25,32 @@ local categories={
 local glyphs={}
 do local i=32; for s in ('000000000000000000000000000000000000000,00000c00c00c00c00c00c00000c00c000000000,000016016016000000000000000000000000000,0000900d01fe0480481fe06c02c024000000000,00001007c01601e07e07c0f807007e010010000,00010e19b0db05b36e1a01b0198308000000000,00007800c00c01c33e1f61e61e63fc000000000,000006006006000000000000000000000000000,00c00c00e00600600600600600e00c00c000000,00600c00c00c00c01c00c00c00c00c006000000,00000802f01e01e02f008000000000000000000,0000000000300300301fe030030030000000000,000000000000000000000000006006006002000,00000000000000000000e00e000000000000000,000000000000000000000000006006000000000,00000800800c004004006002002003003000000,00003c0660e60e60e60e60e606e03c000000000,00003e0380380380380380380380fe000000000,00003c07206006007003801c00e07e000000000,00003c07206007003c06006006203e000000000,00007007807c07c0760730ff070070000000000,00007e00600603e0600e00e006003e000000000,00007800c00607e06e0e60e606e03c000000000,00007e06007007003803801801c00c000000000,00003c06606606603c0660e606607c000000000,00003c0660660e60e60fc06007003e000000000,00000000000e00e00000000000e00e000000000,00000000000e00e00000000000e00e006002000,0000000001801f003c00e03c1f0180000000000,0000000000000001fe0001fe000000000000000,00000000000603e0f01c00f003e006000000000,00001e03003803801c00c00000c00c000000000,0001f030c2041f219219a3923f200410c1f0000,00003807807c06c0ec0ce0fe1c7187000000000,00007e0e60c60e607e0c60c60c607e000000000,0000f808c00600600600600608c0f8000000000,00007e0c61c61861861861c60c607e000000000,00007e00600600607e00600600607e000000000,00007e00600600607e006006006006000000000,0001f818c0060061e618618618c1f8000000000,0001861861861861fe186186186186000000000,000006006006006006006006006006000000000,000006006006006006006006006006006003000,0001c60e607e03e01e03e0760e61c6000000000,00000600600600600600600600607e000000000,00030e39e39e3fe2f6276266206206000000000,00018e19e19e1be1b61e61e61c61c6000000000,0000f81ce1863863863861861ce0f8000000000,00007e0e60c60c60e607e006006006000000000,0000f81ce1863863863861861ce0f80c01c0000,00007e0e60e60e607e0e60e60c61c6000000000,00007c04600601e07e0f80e00e207e000000000,0000ff018018018018018018018018000000000,0001c61c61c61c61c61c61ce0ce07c000000000,0001871c70c60ce0ec06c07c078038000000000,0000e70e60e61a61be3bc33c31c31c000000000,0001c60ee07c07803807c06c0ce1c7000000000,0001c70e606e07c038038038038038000000000,0000fe0e007007803801c01e00e0ff000000000'):gmatch('[^,]+') do local a={}; for j=1,39,3 do a[#a+1]=tonumber(s:sub(j,j+2),16) end; glyphs[i]=a; i=i+1 end end
 local font5={['A']={14,17,17,31,17,17,17},['B']={30,17,17,30,17,17,30},['C']={14,17,16,16,16,17,14},['D']={30,17,17,17,17,17,30},['E']={31,16,16,30,16,16,31},['F']={31,16,16,30,16,16,16},['G']={14,17,16,23,17,17,15},['H']={17,17,17,31,17,17,17},['I']={14,4,4,4,4,4,14},['J']={7,2,2,2,18,18,12},['K']={17,18,20,24,20,18,17},['L']={16,16,16,16,16,16,31},['M']={17,27,21,21,17,17,17},['N']={17,25,21,19,17,17,17},['O']={14,17,17,17,17,17,14},['P']={30,17,17,30,16,16,16},['Q']={14,17,17,17,21,18,13},['R']={30,17,17,30,20,18,17},['S']={15,16,16,14,1,1,30},['T']={31,4,4,4,4,4,4},['U']={17,17,17,17,17,17,14},['V']={17,17,17,17,17,10,4},['W']={17,17,17,21,21,27,17},['X']={17,17,10,4,10,17,17},['Y']={17,17,10,4,4,4,4},['Z']={31,1,2,4,8,16,31},['0']={14,17,19,21,25,17,14},['1']={4,12,4,4,4,4,14},['2']={14,17,1,2,4,8,31},['3']={30,1,1,14,1,1,30},['4']={2,6,10,18,31,2,2},['5']={31,16,16,30,1,1,30},['6']={14,16,16,30,17,17,14},['7']={31,1,2,4,8,8,8},['8']={14,17,17,14,17,17,14},['9']={14,17,17,15,1,1,14},['?']={14,17,1,2,4,0,4},['-']={0,0,0,31,0,0,0},['.']={0,0,0,0,0,6,6},['/']={1,1,2,4,8,16,16},[':']={0,4,4,0,4,4,0}}
+font5["%"]={17,2,4,8,16,17,0}
+font5[","]={0,0,0,0,0,4,8}
+font5[";"]={0,4,4,0,0,4,8}
+font5["<"]={1,2,4,8,4,2,1}
+font5[">"]={16,8,4,2,4,8,16}
+font5["+"]={0,4,4,31,4,4,0}
+font5["="]={0,0,31,0,31,0,0}
+font5["_"]={0,0,0,0,0,0,31}
+font5["("]={2,4,8,8,8,4,2}
+font5[")"]={8,4,2,2,2,4,8}
+font5["["]={14,8,8,8,8,8,14}
+font5["]"]={14,2,2,2,2,2,14}
+font5["!"]={4,4,4,4,4,0,4}
+font5["'"]={4,4,8,0,0,0,0}
+font5["\""]={10,10,0,0,0,0,0}
+font5["&"]={12,18,20,8,21,18,13}
+font5["#"]={10,31,10,10,31,10,0}
+font5["|"]={4,4,4,4,4,4,4}
+font5["*"]={0,21,14,31,14,21,0}
+font5["\\"]={16,16,8,4,2,1,1}
+local function displayText(v)
+ local s=tostring(v)
+ local map={['á']='a',['à']='a',['â']='a',['ã']='a',['ä']='a',['Á']='A',['À']='A',['Â']='A',['Ã']='A',['Ä']='A',['é']='e',['ê']='e',['è']='e',['É']='E',['Ê']='E',['È']='E',['í']='i',['Í']='I',['ó']='o',['ô']='o',['õ']='o',['Ó']='O',['Ô']='O',['Õ']='O',['ú']='u',['ü']='u',['Ú']='U',['Ü']='U',['ç']='c',['Ç']='C',['°']=' DEG ',['º']='.', ['ª']='.', ['Ω']='OMEGA',['ω']='OMEGA',['Ø']='O',['ø']='o',['–']='-',['—']='-',['…']='...',['“']='"',['”']='"',['‘']="'",['’']="'",['✓']='OK',['×']='X'}
+ for k,x in pairs(map) do s=s:gsub(k,function() return x end) end
+ return (s:gsub('[\128-\255]+',' '))
+end
 local G=(function()
  local path='replikas_gpu22.cfg'; local cfg={}; local active={}
  if fs.exists(path) then local f=fs.open(path,'r'); cfg=textutils.unserialize(f.readAll()) or {}; f.close() end
@@ -82,7 +108,7 @@ local G=(function()
     local pw,ph=info.pixelWidth,info.pixelHeight
     local function rect(x,y,w,h,r,g,b) gpu.fillRect(id,math.floor(x),math.floor(y),math.max(1,math.floor(w)),math.max(1,math.floor(h)),r,g,b) end
     local function txt(t,x,y,size,r,g,b,bold,maxw,maxh)
-     local s=tostring(t):upper()
+     local s=displayText(t):upper()
      local aw=math.floor(math.min(pw-x-1,maxw or pw-x-1))
      local ah=math.floor(math.min(ph-y-1,maxh or ph-y-1))
      if aw<3 or ah<7 or #s==0 then return end
@@ -95,7 +121,7 @@ local G=(function()
      if #s>count then s=count>1 and s:sub(1,count-1)..'.' or s:sub(1,1) end
      local ox,oy=math.floor(x),math.floor(y)
      for j=1,#s do
-      local ch=s:sub(j,j); local rows=font5[ch] or font5['?']
+      local ch=s:sub(j,j); local rows=font5[ch] or font5['-']
       if ch~=' ' then
        for yy=1,7 do
         local mask=rows[yy]; local k=0
@@ -234,7 +260,8 @@ local function clinical(r,variant)
  if known(r.pronouns) then intro=intro..' Os pronomes registrados sao '..r.pronouns..'.' end
  if cat then intro=intro..' Integra a divisao de '..cat.name:lower()..'.' end
  if known(r.role) then intro=intro..' Sua funcao designada e '..r.role:lower()..'.' end
- lines[#lines+1]=intro
+ lines[#lines+1]='IDENTIFICACAO E PERFIL OPERACIONAL\n'..intro
+ if cat then local context={A='O acompanhamento funcional deve considerar mobilidade e autonomia durante atividades de exploracao.',B='A avaliacao funcional deve considerar destreza e mobilidade exigidas pelas atividades de engenharia.',C='Recomenda-se documentar separadamente as capacidades magicas e suas eventuais limitacoes.',OMEGA='A avaliacao de prontidao deve considerar mobilidade, integridade corporal e resposta funcional antes de atividades de combate.'}; if context[r.category] then lines[#lines+1]=context[r.category]..' A categoria nao comprova desempenho operacional.' end end
  local p,empty=describe(r.prostheses or r.implants)
  local anatomy,ae=describe(r.speciesParts); local dna,de=describe(r.speciesDNA)
  local bio={}
@@ -243,7 +270,9 @@ local function clinical(r,variant)
  if anatomy then bio[#bio+1]='A descricao anatomica inclui estruturas de outras especies, especificamente '..anatomy..'.' elseif ae then bio[#bio+1]='Nao foram selecionadas estruturas de outras especies.' end
  if dna then bio[#bio+1]='A composicao genetica documentada inclui DNA de origem '..dna..'.' elseif de then bio[#bio+1]='Nao consta DNA adicional na selecao registrada.' end
  if not anatomy and not ae and not dna and not de then bio[#bio+1]='A composicao anatomica e genetica adicional permanece sem documentacao.' end
- lines[#lines+1]=table.concat(bio,' ')
+ lines[#lines+1]='AVALIACAO ANATOMICA E BIOMECANICA\n'..table.concat(bio,' ')
+ if p then lines[#lines+1]='Recomenda-se verificar a fixacao, amplitude de movimento e resposta funcional das proteses registradas, conforme sua natureza. A ficha nao documenta resultados de testes funcionais.' end
+ if anatomy or dna then lines[#lines+1]='A origem de cada estrutura, a expressao do material genetico e sua compatibilidade funcional requerem documentacao complementar. A presenca de DNA adicional nao comprova capacidades especiais.' end
  local state=r.state; local integrity=tonumber(r.integrity); local stability=tonumber(r.stability)
  local status=state=='CRIOGENIA' and 'A unidade encontra-se sob preservacao criogenica.' or state=='ATIVA' and 'A unidade consta em estado ativo.' or state=='CRITICA' and 'O registro indica comprometimento critico da unidade.' or state=='INSTAVEL' and 'O estado registrado indica instabilidade.' or 'O estado de preservacao ainda nao foi informado.'
  local metrics={}
@@ -256,7 +285,10 @@ local function clinical(r,variant)
  elseif state=='INSTAVEL' or (integrity and integrity<80) or (stability and stability<70) then status=status..' Recomenda-se acompanhamento reforcado dos parametros reduzidos.'
  elseif integrity==100 and stability==100 then status=status..' Os indices registrados nao indicam reducao de integridade ou estabilidade.' end
  if state=='CRIOGENIA' then status=status..' Recomenda-se avaliacao antes da reativacao.' end
- lines[#lines+1]=status
+ lines[#lines+1]='PRESERVACAO E PARAMETROS CLINICOS\n'..status
+ if integrity and integrity<100 then lines[#lines+1]='O indice de integridade apresenta reducao de '..(100-integrity)..' pontos percentuais em relacao ao valor de referencia do sistema. A causa nao consta necessariamente no registro.' end
+ if stability and stability<100 then lines[#lines+1]='A estabilidade encontra-se '..(100-stability)..' pontos percentuais abaixo da referencia de 100%. Recomenda-se registrar a evolucao em avaliacoes posteriores.' end
+ lines[#lines+1]='PARECER E ACOMPANHAMENTO\n'..(state=='CRITICA' and 'Priorizar a revisao dos parametros e a avaliacao pela equipe responsavel.' or 'Manter acompanhamento documental e comparar os parametros em avaliacoes posteriores.')..' O parecer automatizado se limita aos dados cadastrados e nao substitui exames ou registros da equipe.'
  if known(r.history) then lines[#lines+1]='Conforme o historico informado pela equipe: '..r.history end
  if known(r.notes) then lines[#lines+1]='Anotacao da equipe: '..r.notes end
  return table.concat(lines,'\n\n')
@@ -380,7 +412,7 @@ local function draw()
   local function R(x,y,w,h,a,b,c) rect(x*sx,y*sy,w*sx,h*sy,a,b,c) end
   local function T(t,x,y,z,w,h) txt(tostring(t),x*sx,y*sy,z*sy,210,232,245,true,w*sx,h*sy) end
   R(0,0,820,38,12,24,36); mark(10*sx,5*sy,165*sx); T('ASCLEPIUS / RELATORIO CLINICO',190,5,15,610,17); T(r.name,190,23,11,610,12)
-  local lines=wrapClinical(clinical(r,r.reportVariant),55); local capacity=11; local pages=math.max(1,math.ceil(#lines/capacity)); reportPage=math.max(1,math.min(pages,reportPage))
+  local lines=wrapClinical(displayText(clinical(r,r.reportVariant)),55); local capacity=11; local pages=math.max(1,math.ceil(#lines/capacity)); reportPage=math.max(1,math.min(pages,reportPage))
   R(10,42,800,170,17,30,43)
   for j=1,capacity do local line=lines[(reportPage-1)*capacity+j]; if line then T(line,20,47+(j-1)*14,11,780,13) end end
   local function B(x,w,label,fn) R(x,218,w,24,25,65,78); T(label,x+8,223,13,w-16,17); gh(x,218,w,24,fn) end
