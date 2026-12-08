@@ -178,6 +178,7 @@ local G=(function()
     local function tree(x,y,w,h,r,g,b) local ratio=48/56; local target=h*ratio*(info.height/info.width)*2; local tw=math.min(w,target); x=x+(w-tw)/2; w=tw; for j,row in ipairs(treeMask) do for k=1,#row,2 do R(x+row[k]*w/48,y+(j-1)*h/56,row[k+1]*w/48,h/56,r,g,b) end end end
     if not partial then gpu.clear(id,8,14,20) end; paint(R,T,L,tree); gpu.updateDisplay(id)
    end); nativeActive=ok
+   if ok then prev={} end
    local status=ok and 'NATIVE OK' or ('NATIVE ERROR '..tostring(e))
    if renderStatus[n]~=status then renderStatus[n]=status; local f=fs.open('nexus_render.db','w'); if f then for k,v in pairs(renderStatus) do f.writeLine(k..' '..v) end; f.close() end end
    if not ok then prev={}; diagnostic(e) end; return ok
@@ -191,7 +192,7 @@ local G=(function()
    end
    gpu.updateDisplay(id)
   end
-  q.flush=function() if nativeActive then nativeActive=false; prev={}; return end; local changed={}; for j,row in ipairs(rows) do local key=table.concat(row); if prev[j]~=key then changed[#changed+1]=j; m.setCursorPos(1,j); m.blit(table.unpack(row)); prev[j]=key end end; if id and #changed>0 then local ok,e=pcall(renderGPU,changed); if not ok then diagnostic(e); prev={} end end end
+  q.flush=function() if nativeActive then nativeActive=false; return end; local changed={}; for j,row in ipairs(rows) do local key=table.concat(row); if prev[j]~=key then changed[#changed+1]=j; m.setCursorPos(1,j); m.blit(table.unpack(row)); prev[j]=key end end; if id and #changed>0 then local ok,e=pcall(renderGPU,changed); if not ok then diagnostic(e); prev={} end end end
   active[n]=q; return q
  end
  return {wrap=wrap,setup=setup,flush=function(n) if active[n] then active[n].flush() end end,forget=function(n) active[n]=nil end}
@@ -611,9 +612,13 @@ for frame=1,8 do
  sleep(0.15)
 end
 local function render()
- for _,r in ipairs(roles) do local s=screens[r]; if s then local ok,err=pcall(function() if r=='NEXUS' then nexus(s,r) else terminal(s,r) end; s.m.flush() end); if not ok then print(r..': '..tostring(err)); screens[r]=nil end end end
+ for _,r in ipairs(roles) do local s=screens[r]; if s then local ok,err=pcall(function() if r=='NEXUS' then nexus(s,r) else terminal(s,r) end; s.m.flush() end); if not ok then
+ local msg=r..': '..tostring(err)
+ if s.lastRenderError~=msg then local f=fs.open('nexus_gpu.log','a'); if f then f.writeLine(msg); f.close() end; s.lastRenderError=msg end
+ s.nativeSignature=nil; s.dashboardSignature=nil
+ else s.lastRenderError=nil end end end
 end
-render(); local timer=os.startTimer(0.15); local lastTick=os.epoch('utc')
+render(); local timer=os.startTimer(0.35); local lastTick=os.epoch('utc')
 local selected=1
 local editing=false
 local buffer=''
@@ -659,7 +664,7 @@ end
 panel()
 while true do
  local e,a,b,c=os.pullEvent()
- if e=='timer' and a==timer then local now=os.epoch('utc'); local dt=math.max(0,(now-lastTick)/1000); lastTick=now; timer=os.startTimer(0.15); tick=tick+1; recovery=math.max(0,recovery-1)
+ if e=='timer' and a==timer then local now=os.epoch('utc'); local dt=math.max(0,(now-lastTick)/1000); lastTick=now; timer=os.startTimer(0.35); tick=tick+1; recovery=math.max(0,recovery-1)
   if db.failure and not db.paused and (db.elapsed or 0)<600 then
    db.elapsed=math.min(600,(db.elapsed or 0)+dt*600/db.duration)
    local i=db.stage or 1
