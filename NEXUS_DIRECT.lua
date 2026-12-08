@@ -60,11 +60,6 @@ local G=(function()
    end
    return true
   end
-  if a[1]=='gpu-limpar-log' then
-   if fs.exists('nexus_gpu.log') then fs.delete('nexus_gpu.log') end
-   if fs.exists('nexus_render.db') then fs.delete('nexus_render.db') end
-   print('Diagnosticos limpos'); return true
-  end
   if a[1]=='gpu-diagnostico' then
    print('GPU: '..tostring(gpu~=nil))
    for _,n in ipairs({'left','monitor_7','monitor_6','monitor_8'}) do
@@ -173,18 +168,8 @@ local G=(function()
    local f=fs.open('nexus_gpu.log','a'); if f then f.writeLine(msg); f.close() end
   end
   local nativeActive=false
-  local function refreshDisplay()
-   local ok,a,b=pcall(getId,n)
-   if not ok or not a or not b then diagnostic(ok and 'Sem display vinculado' or a); id=nil; info=nil; return false,false end
-   local changed=id~=a or not info
-   id,info=a,b
-   if changed then prev={} end
-   return true,changed
-  end
   q.native=function(paint,partial)
-   local ready,changed=refreshDisplay()
-   if not ready then return false end
-   if changed and partial then return false end
+   if not id then diagnostic('Sem display vinculado'); return false end
    local ok,e=pcall(function()
     local pw,ph=info.pixelWidth,info.pixelHeight
     local function R(x,y,w,h,r,g,b) gpu.fillRect(id,math.floor(x*pw/800),math.floor(y*ph/400),math.max(1,math.floor(w*pw/800)),math.max(1,math.floor(h*ph/400)),r,g,b) end
@@ -193,10 +178,9 @@ local G=(function()
     local function tree(x,y,w,h,r,g,b) local ratio=48/56; local target=h*ratio*(info.height/info.width)*2; local tw=math.min(w,target); x=x+(w-tw)/2; w=tw; for j,row in ipairs(treeMask) do for k=1,#row,2 do R(x+row[k]*w/48,y+(j-1)*h/56,row[k+1]*w/48,h/56,r,g,b) end end end
     if not partial then gpu.clear(id,8,14,20) end; paint(R,T,L,tree); gpu.updateDisplay(id)
    end); nativeActive=ok
-   if ok then prev={} end
    local status=ok and 'NATIVE OK' or ('NATIVE ERROR '..tostring(e))
    if renderStatus[n]~=status then renderStatus[n]=status; local f=fs.open('nexus_render.db','w'); if f then for k,v in pairs(renderStatus) do f.writeLine(k..' '..v) end; f.close() end end
-   if not ok then prev={}; id=nil; info=nil; diagnostic(e) end; return ok
+   if not ok then prev={}; diagnostic(e) end; return ok
   end
   local function renderGPU(changed)
    local pw,ph=info.pixelWidth,info.pixelHeight; local cw,ch=pw/w,ph/h; local size=math.max(1,math.floor(math.min(ch*.83,cw*1.5))); local font='Monospaced'
@@ -207,7 +191,7 @@ local G=(function()
    end
    gpu.updateDisplay(id)
   end
-  q.flush=function() if nativeActive then nativeActive=false; return end; refreshDisplay(); local changed={}; for j,row in ipairs(rows) do local key=table.concat(row); if prev[j]~=key then changed[#changed+1]=j; m.setCursorPos(1,j); m.blit(table.unpack(row)); prev[j]=key end end; if id and #changed>0 then local ok,e=pcall(renderGPU,changed); if not ok then diagnostic(e); prev={} end end end
+  q.flush=function() if nativeActive then nativeActive=false; return end; local changed={}; for j,row in ipairs(rows) do local key=table.concat(row); if prev[j]~=key then changed[#changed+1]=j; m.setCursorPos(1,j); m.blit(table.unpack(row)); prev[j]=key end end; if id and #changed>0 then local ok,e=pcall(renderGPU,changed); if not ok then diagnostic(e); prev={} end end end
   active[n]=q; return q
  end
  return {wrap=wrap,setup=setup,flush=function(n) if active[n] then active[n].flush() end end,forget=function(n) active[n]=nil end}
@@ -501,33 +485,11 @@ local function dashboard(s,r)
  if ok then s.dashboardSignature=signature; if main then
   for i,p in ipairs(pages) do hit(16+((i-1)%3)*260,145+math.floor((i-1)/3)*52,248,44,p) end
   hit(16,249,378,43,'PASSKEY'); hit(406,249,378,43,'REPLIKAS')
- elseif aegis then
-  for i,action in ipairs({'BIO','ROOT','STABILITY'}) do hit(16,78+(i-1)*91,768,80,action) end
- else
-  for i=1,#roles do hit(16,78+(i-1)*65,768,55,'LINK'..i) end
  end else s.dashboardSignature=nil end
  return ok
 end
 local function auxiliary(s,r)
- if r=='TERMINAL 03' and db.intrusion then s.dashboardSignature=nil; s.page='HOME'; intrusion(s); return end
- if s.page~='HOME' then
-  s.dashboardSignature=nil
-  local w,h=base(s,r,r=='TERMINAL 01' and 'AEGIS / TELEMETRIA' or 'NETWORK / LINK')
-  local v=values()
-  button(s,2,4,w-3,'< VOLTAR','HOME')
-  if r=='TERMINAL 01' then
-   center(s,7,s.page=='BIO' and 'INTEGRIDADE BIOLOGICA' or s.page=='ROOT' and 'INTEGRIDADE DAS RAIZES' or 'ESTABILIDADE CRIOGENICA',C.cyan)
-   local value=s.page=='BIO' and v[2] or s.page=='ROOT' and v[5] or v[3]
-   bar(s,2,10,w-3,'Parametro atual',value)
-   center(s,14,'NX-001 / '..statusName(),C.cyan)
-  else
-   local role=roles[tonumber(s.page:match('^LINK(%d)$')) or 1]
-   center(s,7,role,C.cyan)
-   center(s,10,screens[role] and 'ONLINE' or 'OFFLINE',screens[role] and C.lime or C.red)
-   center(s,13,'REDE INTERNA KORPS',C.lightGray)
-  end
-  return
- end
+ if r=='TERMINAL 03' and db.intrusion then s.dashboardSignature=nil; intrusion(s); return end
  if dashboard(s,r) then return end
  local w,h=base(s,r,r=='TERMINAL 01' and 'AEGIS / PRESERVACAO' or 'NETWORK / SEGURANCA')
  local v=values()
@@ -627,13 +589,9 @@ for frame=1,8 do
  sleep(0.15)
 end
 local function render()
- for _,r in ipairs(roles) do local s=screens[r]; if s then local ok,err=pcall(function() if r=='NEXUS' then nexus(s,r) else terminal(s,r) end; s.m.flush() end); if not ok then
- local msg=r..': '..tostring(err)
- if s.lastRenderError~=msg then local f=fs.open('nexus_gpu.log','a'); if f then f.writeLine(msg); f.close() end; s.lastRenderError=msg end
- s.nativeSignature=nil; s.dashboardSignature=nil
- else s.lastRenderError=nil end end end
+ for _,r in ipairs(roles) do local s=screens[r]; if s then local ok,err=pcall(function() if r=='NEXUS' then nexus(s,r) else terminal(s,r) end; s.m.flush() end); if not ok then print(r..': '..tostring(err)); screens[r]=nil end end end
 end
-render(); local timer=os.startTimer(0.35); local lastTick=os.epoch('utc')
+render(); local timer=os.startTimer(0.15); local lastTick=os.epoch('utc')
 local selected=1
 local editing=false
 local buffer=''
@@ -679,7 +637,7 @@ end
 panel()
 while true do
  local e,a,b,c=os.pullEvent()
- if e=='timer' and a==timer then local now=os.epoch('utc'); local dt=math.max(0,(now-lastTick)/1000); lastTick=now; timer=os.startTimer(0.35); tick=tick+1; recovery=math.max(0,recovery-1)
+ if e=='timer' and a==timer then local now=os.epoch('utc'); local dt=math.max(0,(now-lastTick)/1000); lastTick=now; timer=os.startTimer(0.15); tick=tick+1; recovery=math.max(0,recovery-1)
   if db.failure and not db.paused and (db.elapsed or 0)<600 then
    db.elapsed=math.min(600,(db.elapsed or 0)+dt*600/db.duration)
    local i=db.stage or 1
@@ -709,9 +667,8 @@ while true do
   if e=='peripheral_detach' then for r,s in pairs(screens) do if s.name==a then screens[r]=nil end end end
   connect(); render()
  elseif e=='monitor_touch' then
-  for r,s in pairs(screens) do if r~='NEXUS' and s.name==a then
+  for r,s in pairs(screens) do if r=='TERMINAL 02' and s.name==a then
    for _,bt in ipairs(s.buttons) do if c==bt.y and b>=bt.x and b<bt.x+bt.w then
-    s.dashboardSignature=nil
     local mode=tonumber(bt.action:match('^MODE(%d)$'))
     if r=='TERMINAL 02' and bt.action=='PASSKEY' then entry=''; denied=false; s.page='LEGACY'
     elseif r=='TERMINAL 02' and bt.action:sub(1,3)=='PK_' then
