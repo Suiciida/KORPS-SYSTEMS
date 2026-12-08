@@ -133,6 +133,34 @@ local G=(function()
  end
  return {wrap=wrap,setup=setup,bind=bind,sideFor=sideFor,cfg=cfg,save=save,flush=function(n) if active[n] then active[n].flush() end end,forget=function(n) active[n]=nil end}
 end)()
+if ({...})[1]=='gpu-hd-minis' then
+ local targets={}
+ for n,c in pairs(G.cfg) do if n~='back' then targets[#targets+1]=n end end
+ table.sort(targets)
+ if #targets~=22 then print('Esperado: 22 vinculos; encontrado: '..#targets); return end
+ local args={...}; local first=tonumber(args[2]) or 1; local last=tonumber(args[3]) or first
+ for k=first,math.min(last,#targets) do
+  local n=targets[k]; local c=G.cfg[n]; local g=peripheral.wrap(c.side)
+  if not g then print('GPU ausente '..n); return end
+  local old,info,count=nil,nil,0
+  for _,id in ipairs(g.listDisplays()) do local i=g.getDisplayInfo(id); if i and gpuMatches(i,c) then old=id; info=i; count=count+1 end end
+  if count~=1 then print('Vinculo ambiguo '..n); return end
+  if info.resolutionMultiplier==2 then print(k..' '..n..' HD OK')
+  else
+   local x,y,z,f,w,h=gpuCoords(c)
+   g.removeDisplay(old)
+   local ok,id=pcall(g.createDisplayWithResolution,x,y,z,f,w,h,2)
+   if not ok or type(id)~='number' then
+    local restored,rid=pcall(g.createDisplayAt,x,y,z,f,w,h)
+    print('HD falhou '..n..' / restauracao '..tostring(restored and type(rid)=='number')); return
+   end
+   local i=g.getDisplayInfo(id); print(k..' '..n..' '..i.pixelWidth..'x'..i.pixelHeight)
+   if i.resolutionMultiplier~=2 then print('Multiplicador nao aplicado'); return end
+   sleep(.5)
+  end
+ end
+ return
+end
 if ({...})[1]=='gpu-hd' then
  local args={...}; local target=args[2]; local mult=tonumber(args[3]) or 2
  if not target or not G.cfg[target] or (mult~=1 and mult~=2) then print('startup.lua gpu-hd back 2'); print('ou startup.lua gpu-hd monitor_N 2'); return end
@@ -822,11 +850,11 @@ local function drawMinis(live)
     local function T(t,x,y,z,w,h) txt(tostring(t),x*sx,y*sy,z*math.min(sx,sy),185,230,245,true,(w or 160-x)*sx,(h or 14)*sy) end
     R(0,0,164,20,15,29,42); R(0,0,164,2,rr,gg,bb); mark(4*sx,3*sy,108*sx); T(cap and string.format('%02d',cap) or '--',130,5,12,30,15)
     if flash[n] and flash[n]>os.epoch('utc') then T(n,5,30,13); return end
-    R(4,23,156,54,16,29,40); R(112,25,46,34,15,29,42); R(4,60,156,17,9,19,29); R(4,59,156,1,40,65,80)
+    R(4,23,156,54,16,29,40); R(112,25,46,34,15,29,42); R(4,70,156,7,9,19,29); R(4,69,156,1,40,65,80)
     if r then
-     T(r.name,7,25,12,148,13); T(r.state,7,39,10,108,10); T(r.temp..' C',7,49,10,55,10); T(r.bpm..' BPM',65,49,10,48,10)
-     local wave={0,0,2,0,-4,7,-4,0}; for j=0,36 do local d=r.bpm>0 and wave[(j-frame)%8+1] or 0; R(7+j*4,69-d,4,1,rr,gg,bb) end
-     if cat then emblem(r.category,118*sx,38*sy,38*sx,20*sy) else R(138,33,6,7,rr,gg,bb); R(135,42,12,13,rr,gg,bb); R(136,56,4,10,rr,gg,bb); R(142,56,4,10,rr,gg,bb) end
+     T(r.name,7,24,12,148,13); T(r.state,7,36,10,148,9); T(r.temp..' C',7,47,10,76,10); T(r.bpm..' BPM',7,58,10,88,10)
+     local wave={0,0,2,0,-4,7,-4,0}; for j=0,36 do local d=r.bpm>0 and wave[(j-frame)%8+1] or 0; R(7+j*4,74-math.floor(d/2),4,1,rr,gg,bb) end
+     if cat then emblem(r.category,113*sx,45*sy,43*sx,22*sy) else R(138,33,6,7,rr,gg,bb); R(135,42,12,13,rr,gg,bb); R(136,56,4,10,rr,gg,bb); R(142,56,4,10,rr,gg,bb) end
      if r.state=='CRITICA' then R(4,23,3,54,255,35,35) elseif r.state=='INSTAVEL' then R(4,23,3,54,245,160,50) end
     else
      T('CAPSULA VAZIA',7,29,16,148,15); T('STANDBY',7,46,13,148,12); R(8,67,102,1,45,70,85); R(8+(frame*3)%94,66,8,2,rr,gg,bb); R(131,61,19,6,45,85,105)
