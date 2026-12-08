@@ -55,10 +55,13 @@ local G=(function()
    end
    gpu.updateDisplay(id)
   end
-  local native=false
+  local native=false; local retryAt=0; local lastPaint=nil
+  local function gpuError(e) local f=fs.open('replikas_gpu_errors.log','a'); if f then f.writeLine(tostring(os.epoch('utc'))..' '..n..' '..tostring(e)); f.close() end; retryAt=os.epoch('utc')+5000; lastPaint=nil end
   q.resetNative=function() if native then native=false; prev={} end end
-  q.native=function(paint)
-   if not id then return false end
+  q.native=function(paint,key)
+   if os.epoch('utc')<retryAt then return false end
+   if not id then local ok,a,b,c=pcall(getId,n); if ok and a then id,info,gpu=a,b,c else gpuError(a or 'Display indisponivel'); return false end end
+   if native and key and key==lastPaint then return true end
    local ok,e=pcall(function()
     local pw,ph=info.pixelWidth,info.pixelHeight
     local function rect(x,y,w,h,r,g,b) gpu.fillRect(id,math.floor(x),math.floor(y),math.max(1,math.floor(w)),math.max(1,math.floor(h)),r,g,b) end
@@ -66,10 +69,10 @@ local G=(function()
     local function mark(x,y,w) pcall(gpu.loadPNGRegionBytes,id,logo,math.floor(x),math.floor(y),math.floor(w),math.max(1,math.floor(w*193/760))) end
     gpu.clear(id,8,14,20); paint(pw,ph,rect,txt,mark); gpu.updateDisplay(id)
    end)
-   native=ok; if not ok then print('GPU native '..n..': '..tostring(e)); pcall(gpu.removeDisplay,id); id=nil; prev={} end
+   native=ok; if ok then lastPaint=key else gpuError(e); prev={} end
    return ok
   end
-  q.flush=function() local changed={}; for j,row in ipairs(rows) do local key=table.concat(row); if prev[j]~=key then changed[#changed+1]=j; m.setCursorPos(1,j); m.blit(table.unpack(row)); prev[j]=key end end; if id and not native and #changed>0 then local ok,e=pcall(renderGPU,changed); if not ok then print('GPU fallback '..n..': '..tostring(e)); pcall(gpu.removeDisplay,id); id=nil end end end
+  q.flush=function() local changed={}; for j,row in ipairs(rows) do local key=table.concat(row); if prev[j]~=key then changed[#changed+1]=j; if not native then m.setCursorPos(1,j); m.blit(table.unpack(row)) end; prev[j]=key end end; if id and not native and #changed>0 and os.epoch('utc')>=retryAt then local ok,e=pcall(renderGPU,changed); if not ok then gpuError(e) end end end
   active[n]=q; return q
  end
  return {wrap=wrap,setup=setup,bind=bind,sideFor=sideFor,cfg=cfg,flush=function(n) if active[n] then active[n].flush() end end,forget=function(n) active[n]=nil end}
@@ -662,13 +665,13 @@ local function drawMinis(live)
    if h>=10 then for x=1,w do local d=r.bpm>0 and (wave[(x-frame)%period+1] or 0) or 0; for z=math.min(prev,d),math.max(prev,d) do local y=gy-z; if y>=6 and y<=h-3 then writeAt(x,y,z==d and '-' or '|',fg) end end; prev=d end end
    mid(h-2,tostring(r.temp)..' C'); mid(h-1,tostring(r.bpm)..' BPM'); mid(h,'EST '..r.stability..'%')
    end
-   render(); a.native(function(pw,ph,rect,txt,mark)
+   render(); local paintKey=table.concat({tostring(cap),r and tostring(r.name) or '',r and tostring(r.temp) or '',r and tostring(r.bpm) or '',r and tostring(math.floor(frame/8)) or '',flash[n] and flash[n]>os.epoch('utc') and tostring(frame%6) or ''},'|'); a.native(function(pw,ph,rect,txt,mark)
     local sx,sy=pw/164,ph/81; local function T(t,x,y,z) txt(t,x*sx,y*sy,z*math.min(sx,sy),185,230,245,true) end; rect(0,0,pw,2*sy,75,150,170); rect(0,79*sy,pw,2*sy,40,85,100)
     mark(5*sx,3*sy,65*sx); T(cap and string.format('CAP %02d',cap) or 'SEM VINCULO',78,3,12)
     if flash[n] and flash[n]>os.epoch('utc') then T(n,5,30,13); return end
     T(r and tostring(r.name):sub(1,18) or 'CAPSULA VAZIA',5,24,15)
     if r then T(r.temp..' C / '..r.bpm..' BPM',5,43,12); local wave={0,0,2,0,-4,9,-5,0}; for j=0,29 do local d=wave[(j-frame)%8+1]; rect((5+j*5)*sx,(65-d)*sy,4*sx,2*sy,95,220,185) end else T('STANDBY',5,49,12); rect(135*sx,27*sy,19*sx,44*sy,48,78,90); rect(138*sx,30*sy,13*sx,38*sy,12,23,32); rect(140*sx,57*sy,9*sx,9*sy,65,125,145) end
-   end); for y,row in ipairs(rows) do local key=row[1]..row[2]; if cache.rows[y]~=key then a.setCursorPos(1,y); a.blit(row[1],row[2],string.rep(colors.toBlit(bg),w)); cache.rows[y]=key end end; a.flush()
+   end,paintKey); for y,row in ipairs(rows) do local key=row[1]..row[2]; if cache.rows[y]~=key then a.setCursorPos(1,y); a.blit(row[1],row[2],string.rep(colors.toBlit(bg),w)); cache.rows[y]=key end end; a.flush()
   end); if not ok then miniCache[n]=nil; miniGPU[n]=nil end
  end
 end
