@@ -257,35 +257,74 @@ if fs.exists(scanPath) then local f=fs.open(scanPath,'r'); scanned=textutils.uns
 local function scanRoom()
  local found={}
  local total,done=14326,0
- local function progress(y)
-  header('INFRAESTRUTURA / SCANNER')
-  print('CAMADA Y: '..y..' / 51')
-  local pct=math.floor(done*100/total)
-  local w=math.min(32,term.getSize()-2); local k=math.floor(w*done/total)
-  term.setTextColor(colors.cyan); print(string.rep('#',k)..string.rep('-',w-k)); term.setTextColor(colors.white)
-  print(pct..'% | '..done..' / '..total..' blocos')
-  print('Monitores encontrados: '..#found)
+ local function now() return os.epoch('utc')/1000 end
+ local started=now(); local last=started; local yCurrent,xCurrent=39,77
+ local finished,cancelled,failed=false,false,nil
+ local function clock(t)
+  t=math.max(0,math.floor(t)); return string.format('%02d:%02d',math.floor(t/60),t%60)
  end
- for y=39,51 do
-  for x=77,105 do
-   progress(y)
-   local blocks=commands.getBlockInfos(x,y,619,x,y,656)
-   assert(type(blocks)=='table' and #blocks==38,'Resposta inesperada do scanner')
-   for i,b in ipairs(blocks) do
-    if b.name=='computercraft:monitor_advanced' or b.name=='computercraft:monitor_normal' then
-     local z=618+i
-     local info=commands.getBlockInfo(x,y,z)
-     local n=info.nbt or {}; local f=(info.state or {}).facing
-     if tonumber(n.Width)==1 and tonumber(n.Height)==1 and (f=='north' or f=='south' or f=='east' or f=='west') then found[#found+1]={x,y,z,f,1,1} end
+ local function progress()
+  header('INFRAESTRUTURA / SCANNER')
+  local w,h=term.getSize(); local elapsed=math.max(0,now()-started)
+  local rate=done/math.max(elapsed,0.001); local stalled=now()-last
+  local function line(row,msg,col)
+   if row>h then return end
+   term.setCursorPos(1,row); term.setBackgroundColor(colors.black); term.setTextColor(col or colors.white); term.clearLine(); term.write(msg:sub(1,w))
+  end
+  line(4,string.format('CAMADA Y: %d/51 | X: %d',yCurrent,xCurrent),colors.lightGray)
+  local bw=math.max(1,math.min(40,w-2)); local k=math.floor(bw*done/total)
+  line(6,string.format('PROGRESSO  %.1f%%',100*done/total),colors.cyan)
+  term.setCursorPos(1,7); term.setBackgroundColor(colors.cyan); term.write(string.rep(' ',k)); term.setBackgroundColor(colors.gray); term.write(string.rep(' ',bw-k)); term.setBackgroundColor(colors.black)
+  line(8,string.format('BLOCOS: %d / %d',done,total))
+  line(9,string.format('MONITORES: %d / 22',#found))
+  line(11,'DECORRIDO: '..clock(elapsed),colors.cyan)
+  line(12,'RESTANTE EST.: '..(done>0 and clock((total-done)/rate) or '--:--'))
+  line(13,string.format('VELOCIDADE: %.0f blocos/s',rate))
+  line(15,stalled>=10 and 'AVISO: SEM PROGRESSO '..clock(stalled) or 'STATUS: ESCANEANDO',stalled>=10 and colors.orange or colors.lime)
+  line(h,'[ ESC / BACKSPACE ] CANCELAR',colors.lightGray)
+  term.setTextColor(colors.white)
+ end
+ local function worker()
+  local ok,err=pcall(function()
+   for y=39,51 do
+    for x=77,105 do
+     yCurrent,xCurrent=y,x
+     local blocks=commands.getBlockInfos(x,y,619,x,y,656)
+     assert(type(blocks)=='table' and #blocks==38,'Resposta inesperada do scanner')
+     for i,b in ipairs(blocks) do
+      if b.name=='computercraft:monitor_advanced' or b.name=='computercraft:monitor_normal' then
+       local z=618+i; local info=commands.getBlockInfo(x,y,z)
+       local n=info.nbt or {}; local f=(info.state or {}).facing
+       if tonumber(n.Width)==1 and tonumber(n.Height)==1 and (f=='north' or f=='south' or f=='east' or f=='west') then found[#found+1]={x,y,z,f,1,1} end
+      end
+     end
+     done=done+38; last=now(); sleep(0)
     end
    end
-   done=done+38; sleep(0)
+  end)
+  if not ok then failed=tostring(err) else finished=true end
+ end
+ local function interface()
+  progress(); local timer=os.startTimer(0.25)
+  while true do
+   local e,k=os.pullEvent()
+   if e=='key' and (k==keys.escape or k==keys.backspace) then cancelled=true; os.cancelTimer(timer); return end
+   if e=='timer' and k==timer then
+    if now()-last>=30 then failed='Timeout: 30 segundos sem progresso'; return end
+    progress(); timer=os.startTimer(0.25)
+   end
   end
  end
- progress(51)
- table.sort(found,function(a,b) if a[1]~=b[1] then return a[1]<b[1] elseif a[3]~=b[3] then return a[3]<b[3] else return a[2]<b[2] end end)
- if #found>0 then local f=assert(fs.open(scanPath,'w')); f.write(textutils.serialize(found)); f.close(); scanned=found end
- header('ESCANEAMENTO CONCLUIDO'); print('Encontrados: '..#found); print('Esperados: 22'); print('ENTER para voltar'); read()
+ parallel.waitForAny(interface,worker)
+ if finished and not cancelled and not failed then
+  table.sort(found,function(a,b) if a[1]~=b[1] then return a[1]<b[1] elseif a[3]~=b[3] then return a[3]<b[3] else return a[2]<b[2] end end)
+  if #found>0 then local f=assert(fs.open(scanPath,'w')); f.write(textutils.serialize(found)); f.close(); scanned=found end
+ end
+ header(cancelled and 'ESCANEAMENTO CANCELADO' or failed and 'FALHA DE SCAN' or 'ESCANEAMENTO CONCLUIDO')
+ print('Tempo total: '..clock(now()-started)); print('Blocos: '..done..' / '..total); print('Encontrados: '..#found..' / 22')
+ if failed then print(failed) end
+ if cancelled or failed or #found==0 then print('Banco anterior preservado.') end
+ print('ENTER para voltar'); read()
 end
 local function infrastructure()
  while true do
