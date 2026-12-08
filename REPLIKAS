@@ -102,7 +102,7 @@ local G=(function()
   end
   local native=false
   q.resetNative=function() if native then native=false; prev={} end end
-  q.native=function(paint)
+  q.native=function(paint,partial)
    if not id then gpuLog(n,'native','Sem display'); return false end
    local ok,e=pcall(function()
     local pw,ph=info.pixelWidth,info.pixelHeight
@@ -149,7 +149,7 @@ local G=(function()
      local ok=pcall(gpu.loadPNGRegionBytes,id,a.png,math.floor(x+(w-iw)/2),math.floor(y+(h-ih)/2),math.max(1,math.floor(iw)),math.max(1,math.floor(ih)))
      if not ok then txt(cat,x,y,10,table.unpack(a.rgb)) end
     end
-    gpu.clear(id,8,14,20); paint(pw,ph,rect,txt,mark,emblem); gpu.updateDisplay(id)
+    if not partial then gpu.clear(id,8,14,20) end; paint(pw,ph,rect,txt,mark,emblem); gpu.updateDisplay(id)
    end)
    native=ok; if not ok then gpuLog(n,'native',e); prev={} end
    return ok
@@ -1017,12 +1017,16 @@ local function manageMonitors()
  end
 end
 local miniCursor=0
+local occupiedCursor=0
+local lastNumbering=0
 local function drawMinis(live)
  if setupPaused then return end
  local byCapsule={}; for _,r in ipairs(live) do local k=tostring(tonumber(r.capsule) or r.capsule); if byCapsule[k] then byCapsule[k]=false elseif byCapsule[k]==nil then byCapsule[k]=r end end
- local names=miniNames(); if #names==0 then return end; if #names>=22 then autoNumber(names) end
- for k=1,math.min(3,#names) do
-  miniCursor=miniCursor%#names+1; local n=names[miniCursor]
+ local names=miniNames(); if #names==0 then return end; if #names>=22 and os.epoch('utc')-lastNumbering>5000 then autoNumber(names); lastNumbering=os.epoch('utc') end
+ local occupied,empty={},{}; for _,n in ipairs(names) do if byCapsule[tostring(tonumber(links[n]) or '')] or flash[n] or setupAck[n] then occupied[#occupied+1]=n else empty[#empty+1]=n end end
+ local batch={}; for k=1,math.min(3,#occupied) do occupiedCursor=occupiedCursor%#occupied+1; batch[#batch+1]=occupied[occupiedCursor] end
+ for k=1,math.min(1+(#occupied==0 and 2 or 0),#empty) do miniCursor=miniCursor%#empty+1; batch[#batch+1]=empty[miniCursor] end
+ for _,n in ipairs(batch) do
   local ok,err=pcall(function()
    local a=miniGPU[n]; if not a then a=G.wrap(n); miniGPU[n]=a; a.setPaletteColor(C.black,0x080e14); a.setPaletteColor(C.cyan,0xb9e6f4); a.setPaletteColor(C.gray,0x263745) end; if a.getTextScale()~=0.5 then a.setTextScale(0.5) end
    local w,h=a.getSize(); local cap=tonumber(links[n]); local key=cap and tostring(cap) or ''; local r=byCapsule[key]; local fg=C.cyan
@@ -1036,6 +1040,17 @@ local function drawMinis(live)
    local bg=C.black
    if flash[n] and flash[n]>os.epoch('utc') then bg=frame%6<3 and C.cyan or C.black; fg=bg==C.black and C.cyan or C.black end
    local cache=miniCache[n]; if not cache or cache.bg~=bg or cache.w~=w or cache.h~=h then a.setBackgroundColor(bg); a.clear(); cache={bg=bg,w=w,h=h,rows={}}; miniCache[n]=cache end
+   local phase=math.floor(os.epoch('utc')/150)
+   local signature=table.concat({tostring(cap),tostring(r and r.name),tostring(r and r.state),tostring(r and r.category),tostring(r and r.temp),tostring(r and r.bpm),tostring(bg),tostring(flash[n] and flash[n]>os.epoch('utc'))},'|')
+   if cache.signature==signature and not (flash[n] and flash[n]>os.epoch('utc')) then
+    local success=a.native(function(pw,ph,rect)
+     local sx,sy=pw/164,ph/81; local function R(x,y,w,h,rr,gg,bb) rect(x*sx,y*sy,w*sx,h*sy,rr,gg,bb) end
+     local rr,gg,bb=95,190,215; local cat=r and categories[r.category]; if cat then rr,gg,bb=table.unpack(cat.rgb) elseif r and r.state=='CRITICA' then rr,gg,bb=245,80,80 elseif r and r.state=='INSTAVEL' then rr,gg,bb=240,170,70 end
+     if r then R(4,70,156,7,9,19,29); local wave={0,0,2,0,-4,7,-4,0}; for j=0,36 do local d=r.bpm>0 and wave[(j-phase)%8+1] or 0; R(7+j*4,74-math.floor(d/2),4,1,rr,gg,bb) end
+     else R(8,65,102,4,16,29,40); R(8,67,102,1,45,70,85); R(8+(phase*3)%94,66,8,2,rr,gg,bb) end
+    end,true)
+    if success then return end
+   end
    local rows={}; for y=1,h do rows[y]={string.rep(' ',w),string.rep(colors.toBlit(fg),w)} end
    local function writeAt(x,y,t,col) if y<1 or y>h or x>w then return end; local v=tostring(t):sub(1,w-x+1); local row=rows[y]; row[1]=row[1]:sub(1,x-1)..v..row[1]:sub(x+#v); row[2]=row[2]:sub(1,x-1)..string.rep(colors.toBlit(col or fg),#v)..row[2]:sub(x+#v) end
    local function mid(y,t,col) t=tostring(t):sub(1,w); writeAt(math.floor((w-#t)/2)+1,y,t,col) end
@@ -1056,7 +1071,7 @@ local function drawMinis(live)
    if h>=10 then for x=1,w do local d=r.bpm>0 and (wave[(x-frame)%period+1] or 0) or 0; for z=math.min(prev,d),math.max(prev,d) do local y=gy-z; if y>=6 and y<=h-3 then writeAt(x,y,z==d and '-' or '|',fg) end end; prev=d end end
    mid(h-2,tostring(r.temp)..' C'); mid(h-1,tostring(r.bpm)..' BPM'); mid(h,'EST '..r.stability..'%')
    end
-   render(); a.native(function(pw,ph,rect,txt,mark,emblem)
+   render(); local rendered=a.native(function(pw,ph,rect,txt,mark,emblem)
     local sx,sy=pw/164,ph/81
     local rr,gg,bb=95,190,215
     if r and r.state=='CRITICA' then rr,gg,bb=245,80,80 elseif r and r.state=='INSTAVEL' then rr,gg,bb=240,170,70 end
@@ -1068,14 +1083,14 @@ local function drawMinis(live)
     R(4,23,156,54,16,29,40); R(112,25,46,34,15,29,42); R(4,70,156,7,9,19,29); R(4,69,156,1,40,65,80)
     if r then
      T(r.name,7,24,12,148,13); T(r.state,7,36,10,148,9); T(r.temp..' C',7,47,10,76,10); T(r.bpm..' BPM',7,58,10,88,10)
-     local wave={0,0,2,0,-4,7,-4,0}; for j=0,36 do local d=r.bpm>0 and wave[(j-frame)%8+1] or 0; R(7+j*4,74-math.floor(d/2),4,1,rr,gg,bb) end
+     local wave={0,0,2,0,-4,7,-4,0}; for j=0,36 do local d=r.bpm>0 and wave[(j-phase)%8+1] or 0; R(7+j*4,74-math.floor(d/2),4,1,rr,gg,bb) end
      if cat then emblem(r.category,113*sx,45*sy,43*sx,22*sy) else R(138,33,6,7,rr,gg,bb); R(135,42,12,13,rr,gg,bb); R(136,56,4,10,rr,gg,bb); R(142,56,4,10,rr,gg,bb) end
      if r.state=='CRITICA' then R(4,23,3,54,255,35,35) elseif r.state=='INSTAVEL' then R(4,23,3,54,245,160,50) end
     else
-     T('CAPSULA VAZIA',7,29,16,148,15); T('STANDBY',7,46,13,148,12); R(8,67,102,1,45,70,85); R(8+(frame*3)%94,66,8,2,rr,gg,bb); R(131,61,19,6,45,85,105)
+     T('CAPSULA VAZIA',7,29,16,148,15); T('STANDBY',7,46,13,148,12); R(8,67,102,1,45,70,85); R(8+(phase*3)%94,66,8,2,rr,gg,bb); R(131,61,19,6,45,85,105)
     end
     R(0,79,164,2,rr,gg,bb)
-   end); for y,row in ipairs(rows) do local key=row[1]..row[2]; if cache.rows[y]~=key then a.setCursorPos(1,y); a.blit(row[1],row[2],string.rep(colors.toBlit(bg),w)); cache.rows[y]=key end end; a.flush()
+   end); cache.signature=rendered and signature or nil; for y,row in ipairs(rows) do local key=row[1]..row[2]; if cache.rows[y]~=key then a.setCursorPos(1,y); a.blit(row[1],row[2],string.rep(colors.toBlit(bg),w)); cache.rows[y]=key end end; a.flush()
   end); if not ok then gpuLog(n,'mini',err); miniCache[n]=nil; miniGPU[n]=nil end
  end
 end
@@ -1099,7 +1114,7 @@ telemetry=function()
  for i,r in ipairs(db) do local v={}; for k,x in pairs(r) do v[k]=x end; if v.bpm>0 then v.bpm=math.max(1,v.bpm+math.floor(2*math.sin(t/3+i)+0.5)) end; v.temp=v.temp+math.floor(1.5*math.sin(t/8+i)+0.5); records[i]=v end
  return records
 end
-local function display() while true do frame=frame+1; if frame%5==1 and not setupPaused then draw() end; drawMinis(telemetry()); local timer=os.startTimer(0.20); while true do local e,a,b,c=os.pullEvent(); if e=='timer' and a==timer then break elseif e=='peripheral' or e=='peripheral_detach' then miniCache[a]=nil; miniGPU[a]=nil; G.forget(a) elseif e=='monitor_touch' and a==MAIN and not touchPick and not setupPaused then local x,y=(b-.5)*820/W,(c-.5)*243/H; if #graphicHits>0 then for _,h in ipairs(graphicHits) do if x>=h[1] and x<h[1]+h[3] and y>=h[2] and y<h[2]+h[4] then h[5](); break end end else for _,h in ipairs(hits) do if b>=h[1] and b<=h[2] and c==h[3] then h[4](); break end end end; draw() end end end end
+local function display() while true do local timer=os.startTimer(0.10); frame=frame+1; if frame%8==1 and not setupPaused then draw() end; drawMinis(telemetry()); while true do local e,a,b,c=os.pullEvent(); if e=='timer' and a==timer then break elseif e=='peripheral' or e=='peripheral_detach' then miniCache[a]=nil; miniGPU[a]=nil; G.forget(a) elseif e=='monitor_touch' and a==MAIN and not touchPick and not setupPaused then local x,y=(b-.5)*820/W,(c-.5)*243/H; if #graphicHits>0 then for _,h in ipairs(graphicHits) do if x>=h[1] and x<h[1]+h[3] and y>=h[2] and y<h[2]+h[4] then h[5](); break end end else for _,h in ipairs(hits) do if b>=h[1] and b<=h[2] and c==h[3] then h[4](); break end end end; draw() end end end end
 local function network()
  while true do
   openLink()
