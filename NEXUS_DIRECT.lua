@@ -41,6 +41,12 @@ local G=(function()
   local id=gpu.createDisplayWithResolution(table.unpack(c)); return id,gpu.getDisplayInfo(id)
  end
  local function setup(a)
+  if a[1]=='gpu-reset' then
+   assert(gpu,'GPU ausente')
+   for _,id in ipairs(gpu.listDisplays()) do gpu.removeDisplay(id) end
+   for _,n in ipairs({'left','monitor_7','monitor_6','monitor_8'}) do local id=getId(n); assert(id,'Sem display: '..n); print(n..' OK') end
+   return true
+  end
   if a[1]=='gpu-touch' then
    print('Toque nos monitores. Ctrl+T encerra.')
    while true do
@@ -191,7 +197,7 @@ local G=(function()
    end
    gpu.updateDisplay(id)
   end
-  q.flush=function() if nativeActive then nativeActive=false; return end; local changed={}; for j,row in ipairs(rows) do local key=table.concat(row); if prev[j]~=key then changed[#changed+1]=j; m.setCursorPos(1,j); m.blit(table.unpack(row)); prev[j]=key end end; if id and #changed>0 then local ok,e=pcall(renderGPU,changed); if not ok then diagnostic(e); prev={} end end end
+  q.flush=function() if nativeActive then nativeActive=false; prev={}; return end; local changed={}; for j,row in ipairs(rows) do local key=table.concat(row); if prev[j]~=key then changed[#changed+1]=j; m.setCursorPos(1,j); m.blit(table.unpack(row)); prev[j]=key end end; if id and #changed>0 then local ok,e=pcall(renderGPU,changed); if not ok then diagnostic(e); prev={} end end end
   active[n]=q; return q
  end
  return {wrap=wrap,setup=setup,flush=function(n) if active[n] then active[n].flush() end end,forget=function(n) active[n]=nil end}
@@ -485,11 +491,31 @@ local function dashboard(s,r)
  if ok then s.dashboardSignature=signature; if main then
   for i,p in ipairs(pages) do hit(16+((i-1)%3)*260,145+math.floor((i-1)/3)*52,248,44,p) end
   hit(16,249,378,43,'PASSKEY'); hit(406,249,378,43,'REPLIKAS')
+ elseif aegis then
+  for i,action in ipairs({'BIO','ROOT','STABILITY'}) do hit(16,78+(i-1)*91,768,80,action) end
+ else
+  for i=1,#roles do hit(16,78+(i-1)*65,768,55,'LINK'..i) end
  end else s.dashboardSignature=nil end
  return ok
 end
 local function auxiliary(s,r)
- if r=='TERMINAL 03' and db.intrusion then s.dashboardSignature=nil; intrusion(s); return end
+ if r=='TERMINAL 03' and db.intrusion then s.dashboardSignature=nil; s.page='HOME'; intrusion(s); return end
+ if s.page~='HOME' then
+  s.dashboardSignature=nil
+  local w,h=base(s,r,'CONSULTA / TELEMETRIA')
+  button(s,2,4,w-3,'< VOLTAR','HOME')
+  local v=values()
+  if r=='TERMINAL 01' then
+   local label=s.page=='BIO' and 'INTEGRIDADE BIOLOGICA' or s.page=='ROOT' and 'RAIZES' or 'ESTABILIDADE'
+   center(s,7,label,C.cyan)
+   bar(s,2,10,w-3,label,s.page=='BIO' and v[2] or s.page=='ROOT' and v[5] or v[3])
+  else
+   local role=roles[tonumber(s.page:sub(5)) or 1] or roles[1]
+   center(s,7,role,C.cyan)
+   center(s,10,screens[role] and 'ONLINE' or 'OFFLINE',C.lime)
+  end
+  return
+ end
  if dashboard(s,r) then return end
  local w,h=base(s,r,r=='TERMINAL 01' and 'AEGIS / PRESERVACAO' or 'NETWORK / SEGURANCA')
  local v=values()
@@ -667,8 +693,9 @@ while true do
   if e=='peripheral_detach' then for r,s in pairs(screens) do if s.name==a then screens[r]=nil end end end
   connect(); render()
  elseif e=='monitor_touch' then
-  for r,s in pairs(screens) do if r=='TERMINAL 02' and s.name==a then
+  for r,s in pairs(screens) do if r~='NEXUS' and s.name==a then
    for _,bt in ipairs(s.buttons) do if c==bt.y and b>=bt.x and b<bt.x+bt.w then
+    s.dashboardSignature=nil
     local mode=tonumber(bt.action:match('^MODE(%d)$'))
     if r=='TERMINAL 02' and bt.action=='PASSKEY' then entry=''; denied=false; s.page='LEGACY'
     elseif r=='TERMINAL 02' and bt.action:sub(1,3)=='PK_' then
