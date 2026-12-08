@@ -41,6 +41,16 @@ local G=(function()
   local id=gpu.createDisplayWithResolution(table.unpack(c)); return id,gpu.getDisplayInfo(id)
  end
  local function setup(a)
+  if a[1]=='gpu-diagnostico' then
+   print('GPU: '..tostring(gpu~=nil))
+   for _,n in ipairs({'left','monitor_7','monitor_6','monitor_8'}) do
+    local ok,id,i=pcall(getId,n)
+    print(n..': '..tostring(ok and id or id))
+    if i then print(i.pixelWidth..'x'..i.pixelHeight) end
+   end
+   if fs.exists('nexus_gpu.log') then local f=fs.open('nexus_gpu.log','r'); print(f.readAll()); f.close() else print('Sem erros registrados') end
+   return true
+  end
   if a[1]=='gpu-scan' then
    assert(commands and commands.getBlockInfos,'Command Computer necessario')
    local found={}; local seen={}; local done=0
@@ -129,9 +139,16 @@ local G=(function()
     for yy=1,7 do local k=0; while k<5 do if bit32.band(rows[yy],2^(4-k))~=0 then local start=k; repeat k=k+1 until k>=5 or bit32.band(rows[yy],2^(4-k))==0; local py=y+(yy-1)*sy; if py+sy<=ph then gpu.fillRect(id,math.floor(x+((j-1)*6+start)*sx),math.floor(py),(k-start)*sx,sy,r,g,b) end else k=k+1 end end end
    end end
   end
+  local lastError
+  local function diagnostic(e)
+   local msg=n..': '..tostring(e)
+   if msg==lastError then return end
+   lastError=msg
+   local f=fs.open('nexus_gpu.log','a'); if f then f.writeLine(msg); f.close() end
+  end
   local nativeActive=false
   q.native=function(paint,partial)
-   if not id then return false end
+   if not id then diagnostic('Sem display vinculado'); return false end
    local ok,e=pcall(function()
     local pw,ph=info.pixelWidth,info.pixelHeight
     local function R(x,y,w,h,r,g,b) gpu.fillRect(id,math.floor(x*pw/800),math.floor(y*ph/400),math.max(1,math.floor(w*pw/800)),math.max(1,math.floor(h*ph/400)),r,g,b) end
@@ -139,7 +156,7 @@ local G=(function()
     local function L(x,y,w) gpu.loadPNGRegionBytes(id,logoMini,math.floor(x*pw/800),math.floor(y*ph/400),math.floor(w*pw/800),math.max(1,math.floor(w*ph/800*(info.width/info.height)*193/763))) end
     local function tree(x,y,w,h,r,g,b) local ratio=48/56; local target=h*ratio*(info.height/info.width)*2; local tw=math.min(w,target); x=x+(w-tw)/2; w=tw; for j,row in ipairs(treeMask) do for k=1,#row,2 do R(x+row[k]*w/48,y+(j-1)*h/56,row[k+1]*w/48,h/56,r,g,b) end end end
     if not partial then gpu.clear(id,8,14,20) end; paint(R,T,L,tree); gpu.updateDisplay(id)
-   end); nativeActive=ok; if not ok then prev={}; print('GPU native '..n..': '..tostring(e)) end; return ok
+   end); nativeActive=ok; if not ok then prev={}; diagnostic(e) end; return ok
   end
   local function renderGPU(changed)
    local pw,ph=info.pixelWidth,info.pixelHeight; local cw,ch=pw/w,ph/h; local size=math.max(1,math.floor(math.min(ch*.83,cw*1.5))); local font='Monospaced'
@@ -150,7 +167,7 @@ local G=(function()
    end
    gpu.updateDisplay(id)
   end
-  q.flush=function() if nativeActive then nativeActive=false; return end; local changed={}; for j,row in ipairs(rows) do local key=table.concat(row); if prev[j]~=key then changed[#changed+1]=j; m.setCursorPos(1,j); m.blit(table.unpack(row)); prev[j]=key end end; if id and #changed>0 then local ok,e=pcall(renderGPU,changed); if not ok then print('GPU fallback '..n..': '..tostring(e)); prev={} end end end
+  q.flush=function() if nativeActive then nativeActive=false; return end; local changed={}; for j,row in ipairs(rows) do local key=table.concat(row); if prev[j]~=key then changed[#changed+1]=j; m.setCursorPos(1,j); m.blit(table.unpack(row)); prev[j]=key end end; if id and #changed>0 then local ok,e=pcall(renderGPU,changed); if not ok then diagnostic(e); prev={} end end end
   active[n]=q; return q
  end
  return {wrap=wrap,setup=setup,flush=function(n) if active[n] then active[n].flush() end end,forget=function(n) active[n]=nil end}
