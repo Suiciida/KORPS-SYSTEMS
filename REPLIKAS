@@ -351,9 +351,79 @@ local function identifyPositions()
  for n in pairs(flash) do flash[n]=nil end
  if not ok then header('FALHA DE IDENTIFICACAO'); print(tostring(err)); read() end
 end
+local function setupAssistant()
+ if #scanned~=22 then header('NECESSARIO SCAN DE 22 MONITORES'); read(); return end
+ local progressPath='replikas_setup.db'
+ local done={}
+ if fs.exists(progressPath) then local f=fs.open(progressPath,'r'); done=textutils.unserialize(f.readAll()) or {}; f.close() end
+ local function key(c) return table.concat(c,':') end
+ for i,c in ipairs(scanned) do
+  local k=key(c); local old=physicalName(c)
+  if not (old and done[k]==old) then
+   local g,id,temporary
+   local ok,err=pcall(function()
+    if old then
+     flash[old]=os.epoch('utc')+600000
+    else
+     -- Use a free slot, preferring the normal allocation.
+     local sides={G.sideFor(i),'front','right','left'}
+     for _,side in ipairs(sides) do
+      local p=peripheral.wrap(side)
+      if p and peripheral.hasType(side,'directgpu') then
+       local ids=p.listDisplays()
+       if #ids<10 then
+        local success,v=pcall(p.createDisplayAt,table.unpack(c,1,6))
+        if success and type(v)=='number' then g,id,temporary=p,v,true; break end
+       end
+      end
+     end
+     assert(g,'Sem slot GPU livre para identificar')
+     g.clear(id,8,14,20); g.drawText(id,'TOQUE AQUI',4,8,185,230,245,'DejaVu Sans',14,'bold')
+     g.drawText(id,string.format('%02d',i),12,30,185,230,245,'DejaVu Sans',30,'bold'); g.updateDisplay(id)
+    end
+    header(string.format('ASSISTENTE / POSICAO %02d DE 22',i))
+    print('Toque no monitor destacado na sala.')
+    print('BACKSPACE cancela; progresso salvo.')
+    touchPick=true
+    local n
+    while true do
+     local e,a=os.pullEvent()
+     if e=='key' and (a==keys.backspace or a==keys.escape) then break end
+     if e=='monitor_touch' and a~=MAIN and peripheral.hasType(a,'monitor') then n=a; break end
+    end
+    touchPick=false
+    if temporary then g.removeDisplay(id); temporary=false end
+    if old then flash[old]=nil end
+    if not n then return end
+    assert(not old or old==n,'Monitor tocado difere do vinculo existente')
+    local opts={}
+    for j=1,22 do opts[j]=string.format('CAPSULA %02d',j); for _,r in ipairs(db) do if tonumber(r.capsule)==j then opts[j]=opts[j]..' / '..r.name end end end
+    opts[23]='Cancelar'
+    local cap=menu('QUAL CAPSULA VOCE TOCOU?',opts)
+    if not cap or cap>22 then return end
+    for _,v in pairs(done) do if v~=n and tonumber(links[v])==cap then error('Capsula ja confirmada') end end
+    for name,v in pairs(G.cfg) do if name~=n and name~=MAIN and tonumber(links[name])==cap then error('Capsula possui outro display vinculado; revise em Gerenciar monitores') end end
+    if menu('CONFIRMAR CAP '..cap,{'Cancelar','Confirmar e continuar'})~=2 then return end
+    local v={table.unpack(c,1,6)}; v.side=G.sideFor(cap)
+    G.bind(n,v)
+    for other,value in pairs(links) do if other~=n and tonumber(value)==cap then links[other]=links[n] end end
+    links[n]=tostring(cap); saveLinks()
+    miniGPU[n]=nil; miniCache[n]=nil
+    done[k]=n
+    local f=assert(fs.open(progressPath,'w')); f.write(textutils.serialize(done)); f.close()
+   end)
+   touchPick=false
+   if temporary then pcall(g.removeDisplay,id) end
+   if old then flash[old]=nil end
+   if not ok then header('ASSISTENTE / FALHA'); print(tostring(err)); read(); return end
+   if not done[k] then return end
+  end
+ end
+ header('ASSISTENTE CONCLUIDO'); print('22 posicoes confirmadas.'); read()
+end
 local function infrastructure()
  while true do
-  local a=menu('INFRAESTRUTURA / '..#scanned..' MONITORES',{'Escanear sala criogenica','Banco de monitores','Diagnostico DirectGPU','Identificar posicoes','Vincular por toque','Voltar'})
+  local a=menu('INFRAESTRUTURA / '..#scanned..' MONITORES',{'Escanear sala criogenica','Banco de monitores','Diagnostico DirectGPU','Identificar posicoes','Vincular por toque','Assistente DirectGPU','Voltar'})
   if a==1 then if commands and commands.getBlockInfos and commands.getBlockInfo then local ok,e=pcall(scanRoom); if not ok then header('FALHA DE SCAN'); print(e); read() end else header('API Commands ausente'); read() end
   elseif a==2 then
    local opts={}; for i,c in ipairs(scanned) do opts[i]=string.format('%02d | %d %d %d | %s',i,c[1],c[2],c[3],c[4]) end; opts[#opts+1]='Voltar'
@@ -389,6 +459,7 @@ local function infrastructure()
      end
     end
    end
+  elseif a==6 then setupAssistant()
   else return end
  end
 end
