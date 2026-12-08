@@ -256,16 +256,33 @@ local scanned={}
 if fs.exists(scanPath) then local f=fs.open(scanPath,'r'); scanned=textutils.unserialize(f.readAll()) or {}; f.close() end
 local function scanRoom()
  local found={}
- for y=39,51 do
-  header('ESCANEAMENTO / CAMADA '..y..' DE 51'); print('Monitores: '..#found)
-  for x=77,105 do for z=619,656 do
-   local b=commands.getBlockInfo(x,y,z)
-   if b and (b.name=='computercraft:monitor_advanced' or b.name=='computercraft:monitor_normal') then
-    local n=b.nbt or {}; local f=(b.state or {}).facing
-    if tonumber(n.Width)==1 and tonumber(n.Height)==1 and (f=='north' or f=='south' or f=='east' or f=='west') then found[#found+1]={x,y,z,f,1,1} end
-   end
-  end; sleep(0) end
+ local total,done=14326,0
+ local function progress(y)
+  header('INFRAESTRUTURA / SCANNER')
+  print('CAMADA Y: '..y..' / 51')
+  local pct=math.floor(done*100/total)
+  local w=math.min(32,term.getSize()-2); local k=math.floor(w*done/total)
+  term.setTextColor(colors.cyan); print(string.rep('#',k)..string.rep('-',w-k)); term.setTextColor(colors.white)
+  print(pct..'% | '..done..' / '..total..' blocos')
+  print('Monitores encontrados: '..#found)
  end
+ for y=39,51 do
+  for x=77,105 do
+   progress(y)
+   local blocks=commands.getBlockInfos(x,y,619,x,y,656)
+   assert(type(blocks)=='table' and #blocks==38,'Resposta inesperada do scanner')
+   for i,b in ipairs(blocks) do
+    if b.name=='computercraft:monitor_advanced' or b.name=='computercraft:monitor_normal' then
+     local z=618+i
+     local info=commands.getBlockInfo(x,y,z)
+     local n=info.nbt or {}; local f=(info.state or {}).facing
+     if tonumber(n.Width)==1 and tonumber(n.Height)==1 and (f=='north' or f=='south' or f=='east' or f=='west') then found[#found+1]={x,y,z,f,1,1} end
+    end
+   end
+   done=done+38; sleep(0)
+  end
+ end
+ progress(51)
  table.sort(found,function(a,b) if a[1]~=b[1] then return a[1]<b[1] elseif a[3]~=b[3] then return a[3]<b[3] else return a[2]<b[2] end end)
  if #found>0 then local f=assert(fs.open(scanPath,'w')); f.write(textutils.serialize(found)); f.close(); scanned=found end
  header('ESCANEAMENTO CONCLUIDO'); print('Encontrados: '..#found); print('Esperados: 22'); print('ENTER para voltar'); read()
@@ -273,7 +290,7 @@ end
 local function infrastructure()
  while true do
   local a=menu('INFRAESTRUTURA / '..#scanned..' MONITORES',{'Escanear sala criogenica','Banco de monitores','Diagnostico DirectGPU','Voltar'})
-  if a==1 then if commands and commands.getBlockInfo then local ok,e=pcall(scanRoom); if not ok then header('FALHA DE SCAN'); print(e); read() end else header('API Commands ausente'); read() end
+  if a==1 then if commands and commands.getBlockInfos and commands.getBlockInfo then local ok,e=pcall(scanRoom); if not ok then header('FALHA DE SCAN'); print(e); read() end else header('API Commands ausente'); read() end
   elseif a==2 then
    local opts={}; for i,c in ipairs(scanned) do opts[i]=string.format('%02d | %d %d %d | %s',i,c[1],c[2],c[3],c[4]) end; opts[#opts+1]='Voltar'
    local i=menu('BANCO DE MONITORES',opts); local c=scanned[i or 0]
