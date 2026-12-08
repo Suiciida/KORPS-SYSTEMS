@@ -1,4 +1,13 @@
 -- KORPS graphical backend / DirectGPU 1.0.19
+local function gpuCoords(c)
+ local x=c[1]
+ if c[4]=='east' then x=x+1 elseif c[4]=='west' then x=x-1 end
+ return x,c[2],c[3],c[4],c[5],c[6]
+end
+local function gpuMatches(i,c)
+ local x,y,z,f,w,h=gpuCoords(c)
+ return i.x==x and i.y==y and i.z==z and i.facing==f and i.width==w and i.height==h
+end
 local G=(function()
  local path='replikas_gpu22.cfg'; local cfg={}; local active={}
  if fs.exists(path) then local f=fs.open(path,'r'); cfg=textutils.unserialize(f.readAll()) or {}; f.close() end
@@ -7,13 +16,13 @@ local G=(function()
  local function getId(n)
   local c=cfg[n]; if not c then return end
   local gpu=peripheral.wrap(c.side); if not gpu or not peripheral.hasType(c.side,'directgpu') then return end
-  for _,id in ipairs(gpu.listDisplays()) do local i=gpu.getDisplayInfo(id); if i.x==c[1] and i.y==c[2] and i.z==c[3] and i.facing==c[4] and i.width==c[5] and i.height==c[6] then if n=='back' and i.resolutionMultiplier==1 then gpu.removeDisplay(id); break end; return id,i,gpu end end
-  local id; if n=='back' then local ok,v=pcall(gpu.createDisplayWithResolution,c[1],c[2],c[3],c[4],c[5],c[6],2); if ok then id=v end end; if type(id)~='number' then id=gpu.createDisplayAt(table.unpack(c,1,6)) end; assert(type(id)=='number','Display indisponivel'); return id,gpu.getDisplayInfo(id),gpu
+  for _,id in ipairs(gpu.listDisplays()) do local i=gpu.getDisplayInfo(id); if gpuMatches(i,c) then if n=='back' and i.resolutionMultiplier==1 then gpu.removeDisplay(id); break end; return id,i,gpu end end
+  local id; if n=='back' then local x,y,z,f,w,h=gpuCoords(c); local ok,v=pcall(gpu.createDisplayWithResolution,x,y,z,f,w,h,2); if ok then id=v end end; if type(id)~='number' then id=gpu.createDisplayAt(gpuCoords(c)) end; assert(type(id)=='number','Display indisponivel'); return id,gpu.getDisplayInfo(id),gpu
  end
  local function bind(n,c)
   for other,v in pairs(cfg) do assert(other==n or v[1]~=c[1] or v[2]~=c[2] or v[3]~=c[3] or v[4]~=c[4],'Posicao ja vinculada') end
   local old=cfg[n]; cfg[n]=c; local ok,id,info,gpu=pcall(getId,n); if not ok or not id then cfg[n]=old; error(tostring(id or 'GPU indisponivel')) end
-  if old and (old.side~=c.side or old[1]~=c[1] or old[2]~=c[2] or old[3]~=c[3] or old[4]~=c[4]) then local p=peripheral.wrap(old.side); if p then for _,j in ipairs(p.listDisplays()) do local i=p.getDisplayInfo(j); if i.x==old[1] and i.y==old[2] and i.z==old[3] and i.facing==old[4] then p.removeDisplay(j) end end end end
+  if old and (old.side~=c.side or old[1]~=c[1] or old[2]~=c[2] or old[3]~=c[3] or old[4]~=c[4]) then local p=peripheral.wrap(old.side); if p then for _,j in ipairs(p.listDisplays()) do local i=p.getDisplayInfo(j); if gpuMatches(i,old) then p.removeDisplay(j) end end end end
   save(); active[n]=nil; return id
  end
  local function setup(a)
@@ -339,7 +348,7 @@ local function identifyPositions()
    if n then flash[n]=os.epoch('utc')+60000
    else
     local side=G.sideFor(i); local g=assert(peripheral.wrap(side),'GPU ausente '..side)
-    local id=g.createDisplayAt(table.unpack(c,1,6))
+    local id=g.createDisplayAt(gpuCoords(c))
     assert(type(id)=='number','Display indisponivel '..i)
     made[#made+1]={g,id}
     g.clear(id,8,14,20); g.drawText(id,string.format('%02d',i),12,12,185,230,245,'DejaVu Sans',38,'bold'); g.updateDisplay(id)
@@ -387,7 +396,7 @@ local function setupAssistant()
      for _,side in ipairs({'front','right','left'}) do
       local p=peripheral.wrap(side)
       if p and peripheral.hasType(side,'directgpu') then
-       local success,id=pcall(p.createDisplayAt,table.unpack(c,1,6))
+       local success,id=pcall(p.createDisplayAt,gpuCoords(c))
        if success and type(id)=='number' then tg,tid=p,id; break end
       end
      end
@@ -435,7 +444,7 @@ local function setupAssistant()
     for _,v in pairs(done) do if v~=n and tonumber(links[v])==cap then error('Capsula ja confirmada') end end
     for name,v in pairs(G.cfg) do if name~=n and name~=MAIN and tonumber(links[name])==cap then error('Capsula possui outro display vinculado') end end
     if menu('CONFIRMAR '..n..' / CAP '..cap,{'Cancelar','Confirmar e continuar'})~=2 then return end
-    local v={table.unpack(c,1,6)}; v.side=G.sideFor(cap)
+    local v={gpuCoords(c)}; v.side=G.sideFor(cap)
     G.bind(n,v)
     suspend()
     for other,value in pairs(links) do if other~=n and tonumber(value)==cap then links[other]=links[n] end end
@@ -482,7 +491,7 @@ local function directTouchAssistant()
     if g then
      for _,id in ipairs(g.listDisplays()) do
       local i=g.getDisplayInfo(id)
-      if i.x==v[1] and i.y==v[2] and i.z==v[3] and i.facing==v[4] and i.width==1 and i.height==1 then
+      if gpuMatches(i,v) and i.width==1 and i.height==1 then
        displays[#displays+1]={name=n,side=v.side,g=g,id=id,w=i.pixelWidth,h=i.pixelHeight}; break
       end
      end
@@ -583,7 +592,7 @@ local function infrastructure()
     if n and tonumber(links[n]) then
      local cap=tonumber(links[n])
      if menu('CONFIRMAR '..n..' / CAP '..cap,{'Cancelar','Vincular display'})==2 then
-      local v={table.unpack(c,1,6)}; v.side=G.sideFor(cap)
+      local v={gpuCoords(c)}; v.side=G.sideFor(cap)
       local ok,e=pcall(G.bind,n,v); miniGPU[n]=nil; miniCache[n]=nil
       header(ok and 'DISPLAY VINCULADO' or 'FALHA GPU'); print(tostring(e)); read()
      end
