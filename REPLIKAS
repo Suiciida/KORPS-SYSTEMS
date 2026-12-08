@@ -322,7 +322,13 @@ local function draw()
   local cat=categories[r.category]; if cat then T(cat.name,610,23,10,150,12,table.unpack(cat.rgb)); emblem(r.category,770*sx,5*sy,28*sx,28*sy) end
   R(12,45,796,23,22,39,51); T(r.name,22,49,17,776,17)
   R(12,72,390,85,17,30,43); R(410,72,398,85,17,30,43)
-  T('MODELO: '..r.model,22,77,12,370,14); T('GERACAO: '..r.generation,22,94,12,370,14); T('FUNCAO: '..r.role,22,111,12,370,14); T('IMPLANTES: '..tostring(r.implants or '-'),22,128,11,370,20)
+  local function bio(v) if type(v)=='table' then return #v>0 and table.concat(v,', ') or 'NENHUM' end; return tostring(v or 'NAO INFORMADO') end
+  T('MODELO: '..r.model..' / G: '..r.generation,22,76,10,370,11)
+  T('FUNCAO: '..r.role,22,89,10,370,11)
+  T('SEXO: '..bio(r.sex),22,102,10,370,11)
+  T('PROTESES: '..bio(r.prostheses or r.implants),22,115,10,370,11)
+  T('PARTES: '..bio(r.speciesParts),22,128,10,370,11)
+  T('DNA: '..bio(r.speciesDNA),22,141,10,370,11)
   T(r.state,422,76,12,374,13,110,220,200)
   T(r.temp..' C',422,91,15,175,15); T(r.bpm..' BPM',610,91,15,186,15)
   for j,v in ipairs({{'INTEGRIDADE',r.integrity},{'ESTABILIDADE',r.stability}}) do
@@ -349,27 +355,69 @@ local function menu(title,items)
  while true do
   header(title); local w,h=term.getSize(); local cap=math.max(1,h-6); offset=math.max(0,math.min(offset,pos-1)); if pos>offset+cap then offset=pos-cap end
   for i=1,cap do local j=offset+i; if items[j] then term.setCursorPos(1,i+3); term.setBackgroundColor(j==pos and C.cyan or C.black); term.setTextColor(j==pos and C.black or C.white); term.write(((j==pos and '> ' or '  ')..items[j]):sub(1,w)..string.rep(' ',math.max(0,w-2-#items[j]))) end end
-  term.setBackgroundColor(C.black); term.setTextColor(C.gray); term.setCursorPos(1,h-1); term.write('W/S | ENTER | BACKSPACE'); term.setCursorPos(1,h); term.write('Clique para selecionar')
+  term.setBackgroundColor(C.black); term.setTextColor(C.gray); term.setCursorPos(1,h-1); term.write('W/S | ENTER | BACKSPACE'); term.setCursorPos(1,h); term.write('Clique | Scroll | W/S')
   local e,k,x,y=os.pullEvent(); if e=='key' then if k==keys.up or k==keys.w then pos=math.max(1,pos-1) elseif k==keys.down or k==keys.s then pos=math.min(#items,pos+1) elseif k==keys.enter then return pos elseif k==keys.backspace then return nil end elseif e=='mouse_click' and y>=4 and y<4+cap and items[offset+y-3] then return offset+y-3 elseif e=='mouse_scroll' then pos=math.max(1,math.min(#items,pos+k)) end
  end
 end
 local function ask(label,old)
  header(label); if old~=nil then print('Atual: '..tostring(old)); print('ENTER para preservar') end; write('> '); local v=read(); if v=='' and old~=nil then return old end; return v
 end
+local function preset(label,current,options)
+ local items={'Preservar: '..tostring(current or 'Nao informado')}
+ for _,v in ipairs(options) do items[#items+1]=v end
+ items[#items+1]='Personalizado'
+ local k=menu(label,items)
+ if not k or k==1 then return current end
+ if k==#items then return ask(label,current) end
+ return items[k]
+end
+local function multi(label,current,options)
+ local values={}
+ if type(current)=='table' then for _,v in ipairs(current) do values[#values+1]=v end
+ elseif current and current~='' and current~='-' then values[1]=tostring(current) end
+ while true do
+  local items={'Aplicar selecao','Limpar selecao','Adicionar personalizado'}
+  local choices={}
+  for _,v in ipairs(options) do choices[#choices+1]=v end
+  for _,v in ipairs(values) do local found=false; for _,x in ipairs(choices) do if x==v then found=true end end; if not found then choices[#choices+1]=v end end
+  for _,v in ipairs(choices) do local found=false; for _,x in ipairs(values) do if x==v then found=true end end; items[#items+1]=(found and '[X] ' or '[ ] ')..v end
+  local k=menu(label,items)
+  if not k then return current end
+  if k==1 then return values elseif k==2 then values={} elseif k==3 then local v=ask('Adicionar descricao'); if v~='' then local found=false; for _,x in ipairs(values) do if x==v then found=true end end; if not found then values[#values+1]=v end end
+  else local v=choices[k-3]; local found=false; for i,x in ipairs(values) do if x==v then table.remove(values,i); found=true; break end end; if not found then values[#values+1]=v end end
+ end
+end
 local function edit(old)
- local r={}; old=old or {}; for k,v in pairs(old) do r[k]=v end
- repeat r.id=ask('Identificacao',old.id); local dup=false; for _,v in ipairs(db) do if v~=old and v.id==r.id then dup=true end end; if r.id~='' and not dup then break end; header('ID vazio ou duplicado'); sleep(1) until false
- r.name=ask('Nome',old.name); if r.name=='' then r.name=r.id end
- local cat=menu('Categoria / '..(categories[old.category] and categories[old.category].name or 'Nao classificado'),{'A / Exploradores','B / Maquinarios','C / Magiologos','OMEGA / Combatentes','Preservar categoria','Sem categoria'})
- if cat and cat<=4 then r.category=({'A','B','C','OMEGA'})[cat] elseif cat==6 then r.category=nil end
- r.model=ask('Modelo',old.model); r.generation=ask('Geracao',old.generation); r.role=ask('Funcao',old.role)
- local nextCapsule=1; local occupied={}; for _,v in ipairs(db) do if v~=old then occupied[tonumber(v.capsule) or 0]=true end end; while occupied[nextCapsule] and nextCapsule<22 do nextCapsule=nextCapsule+1 end
- repeat
-  r.capsule=tonumber(ask('Capsula',old.capsule or nextCapsule)); local valid=r.capsule and r.capsule>=1 and r.capsule<=22 and r.capsule%1==0
-  for _,v in ipairs(db) do if v~=old and tonumber(v.capsule)==r.capsule then valid=false end end
-  if valid then break end; header('Capsula invalida ou ocupada'); sleep(1)
- until false
- r.implants=ask('Implantes / modificacoes',old.implants or ''); r.history=ask('Historico clinico',old.history or ''); r.notes=ask('Observacoes',old.notes); if not old.state then apply(r,intrusion and 'CRITICA' or 'CRIOGENIA') end; return r
+ local r={}; local original=old; old=old or {}; for k,v in pairs(old) do r[k]=v end
+ r.prostheses=r.prostheses or r.implants
+ while true do
+  local function summary(v) if type(v)=='table' then return #v..' selecionados' end; return tostring(v or 'Nao informado') end
+  local k=menu('FICHA / '..(r.name or 'Novo Replika'),{
+   'Identificacao: '..summary(r.id),'Nome: '..summary(r.name),'Categoria: '..(categories[r.category] and categories[r.category].name or 'Nao classificado'),
+   'Modelo: '..summary(r.model),'Geracao: '..summary(r.generation),'Funcao: '..summary(r.role),'Sexo: '..summary(r.sex),
+   'Proteses: '..summary(r.prostheses),'Partes de especies: '..summary(r.speciesParts),'DNA de especies: '..summary(r.speciesDNA),
+   'Capsula: '..summary(r.capsule),'Observacoes','Historico clinico','Salvar ficha','Cancelar'})
+  if not k or k==15 then return nil end
+  if k==1 then r.id=ask('Identificacao',r.id)
+  elseif k==2 then r.name=ask('Nome',r.name)
+  elseif k==3 then local q=menu('Categoria',{'A / Exploradores','B / Maquinarios','C / Magiologos','OMEGA / Combatentes','Sem categoria'}); if q then r.category=({'A','B','C','OMEGA'})[q] end
+  elseif k==4 then r.model=preset('Modelo',r.model,{'Replika','Cyborg','Organico','Sintetico','Hibrido','Experimental'})
+  elseif k==5 then r.generation=preset('Geracao',r.generation,{'1','2','3','4','5','6','7','8','9','10'})
+  elseif k==6 then r.role=preset('Funcao',r.role,{'Explorador','Batedor','Engenheiro','Mecanico','Tecnico','Pesquisador','Magiologo','Combatente','Medico','Suporte'})
+  elseif k==7 then r.sex=preset('Sexo biologico',r.sex,{'Masculino','Feminino','Intersexo','Nao aplicavel','Indeterminado','Nao informado'})
+  elseif k==8 then r.prostheses=multi('Proteses',r.prostheses,{'Braco esquerdo','Braco direito','Mao esquerda','Mao direita','Perna esquerda','Perna direita','Olho esquerdo','Olho direito','Mandibula','Coluna','Torax','Orgaos internos','Corpo integral'})
+  elseif k==9 then r.speciesParts=multi('Partes de outras especies',r.speciesParts,{'Orelhas','Cauda','Asas','Chifres','Garras','Presas','Olhos','Pele','Membros','Orgaos internos'})
+  elseif k==10 then r.speciesDNA=multi('DNA de outras especies',r.speciesDNA,{'Humano','Canideo','Felino','Ave','Reptil','Anfibio','Aquatico','Inseto','Desconhecido'})
+  elseif k==11 then local items,nums={},{}; for n=1,22 do local used=false; for _,v in ipairs(db) do if v~=original and tonumber(v.capsule)==n then used=true end end; if not used then items[#items+1]=string.format('CAP %02d / DISPONIVEL',n); nums[#items]=n end end; items[#items+1]='Voltar'; local q=menu('Selecionar capsula',items); if nums[q or 0] then r.capsule=nums[q] end
+  elseif k==12 then r.notes=ask('Observacoes',r.notes)
+  elseif k==13 then r.history=ask('Historico clinico',r.history)
+  elseif k==14 then
+   local valid=r.id and r.id~='' and r.capsule and tonumber(r.capsule)>=1 and tonumber(r.capsule)<=22
+   for _,v in ipairs(db) do if v~=original and (v.id==r.id or tonumber(v.capsule)==tonumber(r.capsule)) then valid=false end end
+   if valid then r.name=(r.name and r.name~='') and r.name or r.id; r.model=r.model or 'Replika'; r.generation=r.generation or '-'; r.role=r.role or '-'; r.notes=r.notes or ''; r.history=r.history or ''; r.implants=nil; if not r.state then apply(r,intrusion and 'CRITICA' or 'CRIOGENIA') end; return r end
+   header('Informe ID unico e capsula livre'); sleep(2)
+  end
+ end
 end
 local function choose()
  local query=ask('Buscar registro / ENTER lista todos',''):lower()
@@ -875,8 +923,8 @@ end
 local function admin()
  while true do
   local c=menu('CONTROLE | '..#db..'/22 ocupadas | '..(intrusion and 'ALERTA' or 'NORMAL'),{'Cadastrar Replika','Gerenciar registro','Consultar registros','Testar NEXUS','Ativar invasao','Encerrar invasao','Restaurar todas as capsulas','Gerenciar monitores','Infraestrutura'})
-  if c==1 then db[#db+1]=edit(); save()
-  elseif c==2 then local i=choose(); if i then local r=db[i]; local action=menu(r.name..' / '..r.state,{'Editar ficha','Alterar estado criogenico','Restaurar criogenia','Remover registro','Voltar'}); if action==1 then db[i]=edit(r); save() elseif action==2 then local st=menu('Estado criogenico',states); if st then apply(r,states[st]); if intrusion then apply(r,'CRITICA') end; save() end elseif action==3 and not intrusion then apply(r,'CRIOGENIA'); save() elseif action==4 and menu('Confirmar exclusao?',{'Cancelar','Remover definitivamente'})==2 then table.remove(db,i); page='list'; save() end end
+  if c==1 then local v=edit(); if v then db[#db+1]=v; save() end
+  elseif c==2 then local i=choose(); if i then local r=db[i]; local action=menu(r.name..' / '..r.state,{'Editar ficha','Alterar estado criogenico','Restaurar criogenia','Remover registro','Voltar'}); if action==1 then local v=edit(r); if v then db[i]=v; save() end elseif action==2 then local st=menu('Estado criogenico',states); if st then apply(r,states[st]); if intrusion then apply(r,'CRITICA') end; save() end elseif action==3 and not intrusion then apply(r,'CRIOGENIA'); save() elseif action==4 and menu('Confirmar exclusao?',{'Cancelar','Remover definitivamente'})==2 then table.remove(db,i); page='list'; save() end end
   elseif c==3 then local i=choose(); if i then selected=i; page='detail' end
   elseif c==4 then header('COMUNICACAO NEXUS'); if rednet.isOpen('top') then rednet.send(65,'REPLIKAS ONLINE','korps'); print('Mensagem enviada ao ID 65.') else print('Modem indisponivel') end; print('ENTER para voltar'); read()
   elseif c==5 then setIntrusion(true)
