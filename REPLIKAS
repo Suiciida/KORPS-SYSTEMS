@@ -147,19 +147,36 @@ local function draw()
  m.native(function(pw,ph,rect,txt,mark)
   local sx,sy=pw/820,ph/243; local function R(x,y,w,h,r,g,b) rect(x*sx,y*sy,w*sx,h*sy,r,g,b) end
   local function T(t,x,y,z,r,g,b,bold) txt(t,x*sx,y*sy,z*sy,r,g,b,bold) end
-  mark(12*sx,5*sy,105*sx); T('REPLIKAS / CRYOGENIC CONTROL',130,6,17,nil,nil,nil,true)
-  T('22 CAPSULAS  /  '..#db..' REGISTROS',130,25,12,145,190,205)
-  if intrusion then T('ALERTA',720,8,15,255,80,80,true) end
-  local by={}; for _,r in ipairs(live) do by[tonumber(r.capsule) or 0]=r end
+  local function label(t,x,y,z) T(t,x,y,z,155,184,198) end
+  local by={}; local occupied=0; for _,r in ipairs(live) do local n=tonumber(r.capsule); if n and n>=1 and n<=22 then if not by[n] then occupied=occupied+1 end; by[n]=r end end
+  R(0,0,820,38,14,24,32); mark(12*sx,7*sy,85*sx)
+  T('REPLIKAS  /  CRYOGENIC CONTROL',110,4,14,235,244,249,true)
+  label('PRESERVACAO  //  TERMINAL 066',110,21,10)
+  T('22  UNIDADES',455,5,12,210,230,240,true)
+  T(string.format('%02d  OCUPADAS',occupied),455,21,10,105,220,195,true)
+  T(string.format('%02d  VAZIAS',22-occupied),610,21,10,155,184,198)
+  local pulse=math.floor(145+65*(1+math.sin(frame*.35))/2)
+  R(610,8,5,5,80,pulse,150); T(intrusion and 'ALERTA' or 'ONLINE',622,4,12,intrusion and 255 or 100,intrusion and 80 or 220,170,true)
+  R(0,37,820,1,45,70,83); R((frame*12)%780,37,40,1,100,220,195)
   local cw,ch=math.floor((W-2)/8),math.floor((H-12)/3)
   for j=1,24 do local n=offset+j; if n<=22 then
    local x=(1+(j-1)%8*cw)*820/W; local y=(7+math.floor((j-1)/8)*ch)*243/H; local ww=cw*820/W-4; local hh=ch*243/H-3; local r=by[n]
-   R(x,y,ww,hh,24,37,47); R(x,y,3,hh,r and 100 or 65,r and 205 or 82,r and 190 or 95)
-   T(string.format('CAP %02d',n),x+6,y+2,15,nil,nil,nil,true)
-   T(r and tostring(r.name):sub(1,10) or 'VAZIA',x+6,y+19,12,185,220,230)
-   if r then T(tostring(r.temp)..' C / '..r.bpm, x+6,y+33,11,125,210,195) end
+   local rr,gg,bb=65,85,99; if r then rr,gg,bb=80,205,185; if r.state=='CRITICA' then rr,gg,bb=240,75,75 elseif r.state=='INSTAVEL' then rr,gg,bb=235,165,65 end end
+   R(x,y,ww,hh,15,25,34); R(x,y,ww,1,rr,gg,bb); R(x,y,2,hh,rr,gg,bb)
+   T(string.format('%02d',n),x+6,y+3,15,225,240,245,true)
+   R(x+ww-9,y+5,3,3,rr,gg,bb)
+   T(r and tostring(r.name):sub(1,10) or 'VAZIA',x+28,y+5,10,185,220,230,true)
+   if r then
+    T(tostring(r.temp)..' C',x+6,y+19,10,rr,gg,bb,true); T(tostring(r.bpm)..' BPM',x+49,y+19,9,185,220,230)
+    local wave={0,0,0,1,0,-2,5,-3,0,0,1,0}; for k=0,math.floor(ww-14),3 do local d=(tonumber(r.bpm) or 0)>0 and wave[(math.floor(k/3)-frame)%#wave+1] or 0; R(x+6+k,y+hh-8-d,3,1,rr,gg,bb) end
+   else
+    label('STANDBY',x+6,y+21,9); R(x+6,y+hh-7,ww-12,1,35,53,65); R(x+6+(frame+n*7)%math.max(1,math.floor(ww-18)),y+hh-7,5,1,65,90,105)
+   end
   end end
-  T('REGISTROS',12,(H-4)*243/H,13,185,230,245,true)
+  local fy=(H-4)*243/H; R(8,fy-2,108,15,25,45,55); T('REGISTROS  >',12,fy,11,185,230,245,true)
+  label('REDE CRIOGENICA  /  MONITORAMENTO CONTINUO',290,fy,10)
+  R(790,fy+4,5,5,80,pulse,150)
+
  end)
  else m.resetNative() end
  m.flush()
