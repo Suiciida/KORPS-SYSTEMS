@@ -16,6 +16,12 @@ local function gpuLog(n,stage,e)
  local f=fs.open('replikas_gpu.log','a')
  if f then f.writeLine(tostring(os.epoch('utc'))..' '..n..' '..stage..' '..msg); f.close() end
 end
+local categories={
+ A={name='Exploradores',rgb={180,255,0},ratio=32/23,png='iVBORw0KGgoAAAANSUhEUgAAABcAAAAgAQMAAADDm3H2AAAABlBMVEUPHSq0/wBSvbzNAAAAV0lEQVR4nC3MoRGDQABFweXnZjgXZOTJFEIDdERhEZRBGScjMhABameeeMAkiPctMd8Gh8Bwii52iTU+Vx8fWxQ5KXVpOZrYeA09yDfS1PRyPVstPH/wB+UlDi8qjsEAAAAAAElFTkSuQmCC'},
+ B={name='Maquinarios',rgb={245,235,0},ratio=28/32,png='iVBORw0KGgoAAAANSUhEUgAAACAAAAAcAQMAAAA6DC9hAAAABlBMVEUPHSr16wANS4xvAAAAWUlEQVR4nE3NOw6CUABE0ZORBDvdAS6E+NkYsjSW8kpLSkgI2Ahxismd5g5H3gh47PRfPSm/2YWmD0W8yBjPMIvqI85F3AaZrqg399gO1drKspyGmPZLLusXknESrSY07k4AAAAASUVORK5CYII='},
+ C={name='Magiologos',rgb={175,65,255},ratio=1,png='iVBORw0KGgoAAAANSUhEUgAAACAAAAAgAQMAAABJtOi3AAAABlBMVEUPHSqvQf8VipznAAAAZElEQVR4nG3GMQ3CQAAF0HefJjCQUAEkrQQcUFmMhwMkFQdIqIQbWaBshIE3PX7U70YcGi5nyjJIlkE6N93uXoQqvauoL5FJ7E8yMho2s3jPohJrlaaICdslog/lecTaxPTwzwcBWhQDhsCDRQAAAABJRU5ErkJggg=='},
+ OMEGA={name='Combatentes',rgb={255,35,35},ratio=24/32,png='iVBORw0KGgoAAAANSUhEUgAAACAAAAAYAQMAAAChnW13AAAABlBMVEUPHSr/IyOhmCWNAAAAXElEQVR4nCXKoQ3CQAAF0MfnApXdoDdICQmTdBRGQyIZoYIBKhAnLimiTz/guu9rBsaMDKWe9Nx4pLMG0tiOAilU9zb1rKX2bLT8+DDPjrJwyUSL11l838pePcEfORAW3XKjzcAAAAAASUVORK5CYII='}
+}
 local G=(function()
  local path='replikas_gpu22.cfg'; local cfg={}; local active={}
  if fs.exists(path) then local f=fs.open(path,'r'); cfg=textutils.unserialize(f.readAll()) or {}; f.close() end
@@ -72,7 +78,12 @@ local G=(function()
     local function rect(x,y,w,h,r,g,b) gpu.fillRect(id,math.floor(x),math.floor(y),math.max(1,math.floor(w)),math.max(1,math.floor(h)),r,g,b) end
     local function txt(t,x,y,size,r,g,b,bold) gpu.drawText(id,tostring(t),math.floor(x),math.floor(y),r or 225,g or 239,b or 245,'DejaVu Sans',math.max(8,math.floor(size)),bold and 'bold' or 'plain') end
     local function mark(x,y,w) pcall(gpu.loadPNGRegionBytes,id,logo,math.floor(x),math.floor(y),math.floor(w),math.max(1,math.floor(w*193/760))) end
-    gpu.clear(id,8,14,20); paint(pw,ph,rect,txt,mark); gpu.updateDisplay(id)
+    local function emblem(cat,x,y,w,h)
+     local a=categories[cat]; if not a then return end
+     local ok=pcall(gpu.loadPNGRegionBytes,id,a.png,math.floor(x),math.floor(y),math.max(1,math.floor(w)),math.max(1,math.floor(h)))
+     if not ok then txt(cat,x,y,10,table.unpack(a.rgb)) end
+    end
+    gpu.clear(id,8,14,20); paint(pw,ph,rect,txt,mark,emblem); gpu.updateDisplay(id)
    end)
    native=ok; if not ok then gpuLog(n,'native',e); prev={} end
    return ok
@@ -169,7 +180,7 @@ local function draw()
  end
  line(H-2); put(2,H-1,'KORPS / PRESERVACAO',C.gray); put(W-12,H-1,({'|','/','-','\\'})[frame%4+1]..' ATIVO',C.cyan)
  if page=='overview' then
- m.native(function(pw,ph,rect,txt,mark)
+ m.native(function(pw,ph,rect,txt,mark,emblem)
   local sx,sy=pw/820,ph/243; local function R(x,y,w,h,r,g,b) rect(x*sx,y*sy,w*sx,h*sy,r,g,b) end
   local function T(t,x,y,z,r,g,b,bold) txt(t,x*sx,y*sy,z*sy,r,g,b,bold) end
   local function label(t,x,y,z) T(t,x,y,z,155,184,198) end
@@ -187,10 +198,11 @@ local function draw()
   for j=1,24 do local n=offset+j; if n<=22 then
    local x=(1+(j-1)%8*cw)*820/W; local y=(7+math.floor((j-1)/8)*ch)*243/H; local ww=cw*820/W-4; local hh=ch*243/H-3; local r=by[n]
    local rr,gg,bb=65,85,99; if r then rr,gg,bb=80,205,185; if r.state=='CRITICA' then rr,gg,bb=240,75,75 elseif r.state=='INSTAVEL' then rr,gg,bb=235,165,65 end end
-   R(x,y,ww,hh,15,27,39); R(x+3,y+2,ww-5,2,35,53,65); R(x+3,y+15,ww-6,1,30,49,63); R(x,y,ww,1,rr,gg,bb); R(x,y,2,hh,rr,gg,bb)
+   local cat=r and categories[r.category]; if cat then rr,gg,bb=table.unpack(cat.rgb) end
+   R(x,y,ww,hh,15,29,42); R(x+3,y+2,ww-5,2,35,53,65); R(x+3,y+15,ww-6,1,30,49,63); R(x,y,ww,1,rr,gg,bb); R(x,y,2,hh,rr,gg,bb)
    T(string.format('%02d',n),x+6,y+3,15,225,240,245,true)
-   R(x+ww-9,y+5,3,3,rr,gg,bb)
-   T(r and tostring(r.name):sub(1,10) or 'VAZIA',x+28,y+5,10,185,220,230,true)
+   if cat then emblem(r.category,(x+ww-17)*sx,(y+3)*sy,12*sx,12*sy) else R(x+ww-9,y+5,3,3,rr,gg,bb) end
+   T(r and tostring(r.name):sub(1,7) or 'VAZIA',x+28,y+5,10,185,220,230,true)
    if r then
     T(tostring(r.temp)..' C',x+6,y+19,10,rr,gg,bb,true); T(tostring(r.bpm)..' BPM',x+49,y+19,9,185,220,230)
     R(x+6,y+31,ww-12,2,36,52,65); R(x+6,y+31,(ww-12)*math.max(0,math.min(100,r.integrity))/100,2,rr,gg,bb); local wave={0,0,0,1,0,-2,5,-3,0,0,1,0}; for k=0,math.floor(ww-14),3 do local d=(tonumber(r.bpm) or 0)>0 and wave[(math.floor(k/3)-frame)%#wave+1] or 0; R(x+6+k,y+hh-8-d,3,1,rr,gg,bb) end
@@ -205,13 +217,14 @@ local function draw()
  end)
  elseif page=='detail' and live[selected] then
  local r=live[selected]
- m.native(function(pw,ph,rect,txt,mark)
+ m.native(function(pw,ph,rect,txt,mark,emblem)
   local sx,sy=pw/820,ph/243
   local function R(x,y,w,h,a,b,c) rect(x*sx,y*sy,w*sx,h*sy,a,b,c) end
   local function T(t,x,y,z,a,b,c) txt(tostring(t),x*sx,y*sy,z*sy,a or 210,b or 232,c or 245,true) end
   R(0,0,820,38,12,24,36); mark(12*sx,7*sy,85*sx); T('DOSSIER / PRESERVACAO',110,5,17); T('CAP '..r.capsule..'  /  ID '..r.id,110,23,10)
   R(12,45,390,112,17,30,43); R(410,45,398,112,17,30,43)
   T(r.name,22,50,22); T('MODELO: '..r.model,22,78,12); T('GERACAO: '..r.generation,22,94,12); T('FUNCAO: '..r.role,22,110,12); T('IMPLANTES: '..tostring(r.implants or '-'):sub(1,45),22,128,11)
+  local cat=categories[r.category]; if cat then T(cat.name,620,23,12,table.unpack(cat.rgb)); emblem(r.category,770*sx,5*sy,28*sx,28*sy) end
   T(r.state,422,50,15,110,220,200); T(r.temp..' C',422,72,20); T(r.bpm..' BPM',600,72,20)
   for j,v in ipairs({{'INTEGRIDADE',r.integrity},{'ESTABILIDADE',r.stability}}) do local y=100+(j-1)*25; T(v[1]..' '..v[2]..'%',422,y,11); R(560,y+3,230,5,40,58,70); R(560,y+3,230*math.max(0,math.min(100,v[2]))/100,5,80,190,175) end
   R(12,164,796,48,17,30,43); T('OBSERVACOES / '..tostring(r.notes or ''):sub(1,100),22,170,12); T('HISTORICO / '..tostring(r.history or '-'):sub(1,100),22,188,11)
@@ -244,6 +257,8 @@ local function edit(old)
  local r={}; old=old or {}; for k,v in pairs(old) do r[k]=v end
  repeat r.id=ask('Identificacao',old.id); local dup=false; for _,v in ipairs(db) do if v~=old and v.id==r.id then dup=true end end; if r.id~='' and not dup then break end; header('ID vazio ou duplicado'); sleep(1) until false
  r.name=ask('Nome',old.name); if r.name=='' then r.name=r.id end
+ local cat=menu('Categoria / '..(categories[old.category] and categories[old.category].name or 'Nao classificado'),{'A / Exploradores','B / Maquinarios','C / Magiologos','OMEGA / Combatentes','Preservar categoria','Sem categoria'})
+ if cat and cat<=4 then r.category=({'A','B','C','OMEGA'})[cat] elseif cat==6 then r.category=nil end
  r.model=ask('Modelo',old.model); r.generation=ask('Geracao',old.generation); r.role=ask('Funcao',old.role)
  local nextCapsule=1; local occupied={}; for _,v in ipairs(db) do if v~=old then occupied[tonumber(v.capsule) or 0]=true end end; while occupied[nextCapsule] and nextCapsule<22 do nextCapsule=nextCapsule+1 end
  repeat
@@ -730,10 +745,11 @@ local function drawMinis(live)
    if h>=10 then for x=1,w do local d=r.bpm>0 and (wave[(x-frame)%period+1] or 0) or 0; for z=math.min(prev,d),math.max(prev,d) do local y=gy-z; if y>=6 and y<=h-3 then writeAt(x,y,z==d and '-' or '|',fg) end end; prev=d end end
    mid(h-2,tostring(r.temp)..' C'); mid(h-1,tostring(r.bpm)..' BPM'); mid(h,'EST '..r.stability..'%')
    end
-   render(); a.native(function(pw,ph,rect,txt,mark)
+   render(); a.native(function(pw,ph,rect,txt,mark,emblem)
     local sx,sy=pw/164,ph/81
     local rr,gg,bb=95,190,215
     if r and r.state=='CRITICA' then rr,gg,bb=245,80,80 elseif r and r.state=='INSTAVEL' then rr,gg,bb=240,170,70 end
+    local cat=r and categories[r.category]; if cat then rr,gg,bb=table.unpack(cat.rgb) end
     local function R(x,y,w,h,a,b,c) rect(x*sx,y*sy,w*sx,h*sy,a,b,c) end
     local function T(t,x,y,z) txt(tostring(t),x*sx,y*sy,z*math.min(sx,sy),185,230,245,true) end
     R(0,0,164,20,15,29,42); R(0,0,164,2,rr,gg,bb); mark(5*sx,3*sy,65*sx); T(cap and string.format('CAP %02d',cap) or 'SEM VINCULO',82,3,12)
@@ -742,7 +758,8 @@ local function drawMinis(live)
     if r then
      T(tostring(r.name):sub(1,15),7,25,13); T(r.state,7,39,10); T(r.temp..' C / '..r.bpm..' BPM',7,50,10)
      local wave={0,0,2,0,-4,7,-4,0}; for j=0,24 do local d=r.bpm>0 and wave[(j-frame)%8+1] or 0; R(7+j*4,67-d,3,1,rr,gg,bb) end
-     R(138,33,6,7,rr,gg,bb); R(135,42,12,13,rr,gg,bb); R(136,56,4,10,rr,gg,bb); R(142,56,4,10,rr,gg,bb)
+     if cat then emblem(r.category,129*sx,34*sy,24*sx,32*sy) else R(138,33,6,7,rr,gg,bb); R(135,42,12,13,rr,gg,bb); R(136,56,4,10,rr,gg,bb); R(142,56,4,10,rr,gg,bb) end
+     if r.state=='CRITICA' then R(4,23,3,54,255,35,35) elseif r.state=='INSTAVEL' then R(4,23,3,54,245,160,50) end
     else
      T('CAPSULA VAZIA',7,29,12); T('STANDBY',7,46,11); R(8,67,102,1,45,70,85); R(8+(frame*3)%94,66,8,2,rr,gg,bb); R(131,61,19,6,45,85,105)
     end
@@ -789,7 +806,7 @@ local function hubLink()
 end
 local function bootVisual()
  for step=1,4 do
-  m.native(function(pw,ph,rect,txt,mark)
+  m.native(function(pw,ph,rect,txt,mark,emblem)
    mark(pw*.32,ph*.18,pw*.36)
    txt('REPLIKAS / PRESERVACAO CRIOGENICA',pw*.22,ph*.53,ph*.055,185,230,245,true)
    local stages={'INICIALIZANDO INTERFACE','CARREGANDO REGISTROS','PREPARANDO 22 CAPSULAS','INICIANDO TELEMETRIA'}
