@@ -231,7 +231,7 @@ local function clinical(r,variant)
  intro=intro..'.'
  if known(r.model) then intro=intro..' O modelo registrado corresponde a '..r.model..'.' end
  if known(r.generation) then intro=intro..' Pertence a geracao '..r.generation..'.' end
- if known(r.sex) then intro=intro..' O sexo biologico consta como '..r.sex:lower()..'.' end
+ if known(r.pronouns) then intro=intro..' Os pronomes registrados sao '..r.pronouns..'.' end
  if cat then intro=intro..' Integra a divisao de '..cat.name:lower()..'.' end
  if known(r.role) then intro=intro..' Sua funcao designada e '..r.role:lower()..'.' end
  lines[#lines+1]=intro
@@ -400,7 +400,7 @@ local function draw()
   local function bio(v) if type(v)=='table' then return #v>0 and table.concat(v,', ') or 'NENHUM' end; return tostring(v or 'NAO INFORMADO') end
   T('MODELO: '..r.model..' / G: '..r.generation,22,76,10,370,11)
   T('FUNCAO: '..r.role,22,89,10,370,11)
-  T('SEXO: '..bio(r.sex),22,102,10,370,11)
+  T('PRONOMES: '..bio(r.pronouns),22,102,10,370,11)
   T('PROTESES: '..bio(r.prostheses or r.implants),22,115,10,370,11)
   T('PARTES: '..bio(r.speciesParts),22,128,10,370,11)
   T('DNA: '..bio(r.speciesDNA),22,141,10,370,11)
@@ -477,7 +477,7 @@ local function edit(old)
   local function summary(v) if type(v)=='table' then return #v..' selecionados' end; return tostring(v or 'Nao informado') end
   local k=menu('FICHA / '..(r.name or 'Novo Replika'),{
    'Identificacao: '..summary(r.id),'Nome: '..summary(r.name),'Categoria: '..(categories[r.category] and categories[r.category].name or 'Nao classificado'),
-   'Modelo: '..summary(r.model),'Geracao: '..summary(r.generation),'Funcao: '..summary(r.role),'Sexo: '..summary(r.sex),
+   'Modelo: '..summary(r.model),'Geracao: '..summary(r.generation),'Funcao: '..summary(r.role),'Pronomes: '..summary(r.pronouns),
    'Proteses: '..summary(r.prostheses),'Partes de especies: '..summary(r.speciesParts),'DNA de especies: '..summary(r.speciesDNA),
    'Capsula: '..summary(r.capsule),'Anotacoes manuais','Historico clinico','Observacao automatica / ASCLEPIUS','Salvar ficha','Cancelar'})
   if not k or k==16 then return nil end
@@ -487,7 +487,7 @@ local function edit(old)
   elseif k==4 then r.model=preset('Modelo',r.model,{'Replika','Cyborg','Organico','Sintetico','Hibrido','Experimental'})
   elseif k==5 then r.generation=preset('Geracao',r.generation,{'1','2','3','4','5','6','7','8','9','10'})
   elseif k==6 then r.role=preset('Funcao',r.role,{'Explorador','Batedor','Engenheiro','Mecanico','Tecnico','Pesquisador','Magiologo','Combatente','Medico','Suporte'})
-  elseif k==7 then r.sex=preset('Sexo biologico',r.sex,{'Masculino','Feminino','Intersexo','Nao aplicavel','Indeterminado','Nao informado'})
+  elseif k==7 then r.pronouns=preset('Pronomes',r.pronouns,{'Ele/dele','Ela/dela','Elu/delu','Qualquer pronome','Nao informado'})
   elseif k==8 then r.prostheses=multi('Proteses',r.prostheses,{'Braco esquerdo','Braco direito','Mao esquerda','Mao direita','Perna esquerda','Perna direita','Olho esquerdo','Olho direito','Mandibula','Coluna','Torax','Orgaos internos','Corpo integral'})
   elseif k==9 then r.speciesParts=multi('Partes de outras especies',r.speciesParts,{'Orelhas','Cauda','Asas','Chifres','Garras','Presas','Olhos','Pele','Membros','Orgaos internos'})
   elseif k==10 then r.speciesDNA=multi('DNA de outras especies',r.speciesDNA,{'Humano','Canideo','Felino','Ave','Reptil','Anfibio','Aquatico','Inseto','Desconhecido'})
@@ -498,7 +498,7 @@ local function edit(old)
   elseif k==15 then
    local valid=r.id and r.id~='' and r.capsule and tonumber(r.capsule)>=1 and tonumber(r.capsule)<=22
    for _,v in ipairs(db) do if v~=original and (v.id==r.id or tonumber(v.capsule)==tonumber(r.capsule)) then valid=false end end
-   if valid then r.name=(r.name and r.name~='') and r.name or r.id; r.model=r.model or 'Replika'; r.generation=r.generation or '-'; r.role=r.role or '-'; r.notes=r.notes or ''; r.history=r.history or ''; r.implants=nil; if not r.state then apply(r,intrusion and 'CRITICA' or 'CRIOGENIA') end; r.reportDate=os.epoch('utc'); r.clinicalNotes=clinical(r,r.reportVariant); return r end
+   if valid then r.name=(r.name and r.name~='') and r.name or r.id; r.model=r.model or 'Replika'; r.generation=r.generation or '-'; r.role=r.role or '-'; r.notes=r.notes or ''; r.history=r.history or ''; r.implants=nil; r.sex=nil; if not r.state then apply(r,intrusion and 'CRITICA' or 'CRIOGENIA') end; r.reportDate=os.epoch('utc'); r.clinicalNotes=clinical(r,r.reportVariant); return r end
    header('Informe ID unico e capsula livre'); sleep(2)
   end
  end
