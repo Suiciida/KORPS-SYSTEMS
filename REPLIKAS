@@ -242,6 +242,34 @@ local telemetry
 local links,flash={},{}
 local touchPick=false
 local miniNames
+local function siblingOf(r)
+ if not r.siblingId then return nil end
+ for _,v in ipairs(db) do if v.id==r.siblingId and v.id~=r.id then return v end end
+end
+local function interpretNotes(r)
+ local rules={
+  {'REGULACAO MOTORA',{'controle da forca','controlar a propria forca','controlar a forca','limitacao motora','dificuldade motora','paralisia','tremor'},'Recomenda-se esclarecer a amplitude, frequencia e contexto das dificuldades motoras mencionadas, com avaliacao funcional documentada.'},
+  {'COMPORTAMENTO',{'agressiv','impulsiv','hostil','comportamento','ansiedade','medo'},'Recomenda-se registrar os contextos de ocorrencia, fatores associados e resposta ao acompanhamento comportamental, sem presumir diagnostico.'},
+  {'HISTORICO DE TRAUMA',{'trauma','lesao','fratura','amputacao','cicatriz'},'Recomenda-se esclarecer a natureza do evento, sequelas registradas e necessidades de acompanhamento fisico ou psicologico.'},
+  {'COGNICAO E AUTONOMIA',{'autoconsciencia','consciencia','autonomia','memoria','cognitiv','confusao'},'Recomenda-se documentar a autonomia, a orientacao e as capacidades cognitivas efetivamente observadas.'},
+  {'CAPACIDADES ESPECIAIS',{'magia','magico','habilidade','poder','mana'},'Recomenda-se registrar as capacidades descritas, suas condicoes de manifestacao e limitacoes conhecidas, sem inferir potencial adicional.'},
+  {'GENETICA E ANATOMIA',{'mutacao','genetic','dna','hibrid','anatom','regeneracao'},'Recomenda-se correlacionar a descricao com os dados anatomicos e geneticos cadastrados, distinguindo observacoes de hipoteses.'},
+  {'RESPOSTA CRIOGENICA',{'criogen','reativacao','descongel','hipoterm'},'Recomenda-se documentar a resposta antes, durante e apos a preservacao, comparando os parametros disponiveis.'},
+  {'HISTORICO EXPERIMENTAL',{'experimento','experimental','teste','procedimento'},'Recomenda-se identificar os procedimentos mencionados, suas datas e resultados efetivamente registrados.'}
+ }
+ local out={}
+ for _,rule in ipairs(rules) do
+  local evidence={}
+  for _,source in ipairs({{r.notes or '','anotacao'},{r.history or '','historico'}}) do
+   for sentence in tostring(source[1]):gmatch('[^.!?\n]+') do
+    local normalized=displayText(sentence):lower()
+    for _,key in ipairs(rule[2]) do if normalized:find(key,1,true) then evidence[#evidence+1]=source[2]..': '..sentence:gsub('^%s+',''); break end end
+   end
+  end
+  if #evidence>0 then out[#out+1]=rule[1]..' - Tema identificado no registro ('..table.concat(evidence,'; ')..'). '..rule[3]..' A mencao pode indicar presenca, ausencia ou hipotese; nao constitui confirmacao clinica.' end
+ end
+ return out
+end
 local function clinical(r,variant)
  local function known(v) return v~=nil and tostring(v)~='' and tostring(v)~='-' and tostring(v):lower()~='nao informado' end
  local function describe(v)
@@ -289,6 +317,14 @@ local function clinical(r,variant)
  if integrity and integrity<100 then lines[#lines+1]='O indice de integridade apresenta reducao de '..(100-integrity)..' pontos percentuais em relacao ao valor de referencia do sistema. A causa nao consta necessariamente no registro.' end
  if stability and stability<100 then lines[#lines+1]='A estabilidade encontra-se '..(100-stability)..' pontos percentuais abaixo da referencia de 100%. Recomenda-se registrar a evolucao em avaliacoes posteriores.' end
  lines[#lines+1]='PARECER E ACOMPANHAMENTO\n'..(state=='CRITICA' and 'Priorizar a revisao dos parametros e a avaliacao pela equipe responsavel.' or 'Manter acompanhamento documental e comparar os parametros em avaliacoes posteriores.')..' O parecer automatizado se limita aos dados cadastrados e nao substitui exames ou registros da equipe.'
+ local sister=siblingOf(r)
+ if r.siblingId then
+  lines[#lines+1]='VINCULO FRATERNO E COMPLEMENTAR\n'..'A ficha registra vinculo de irmandade complementar com '..(sister and sister.name or 'registro indisponivel')..', ID '..r.siblingId..'.'..(sister and (' A unidade vinculada ocupa a capsula '..sister.capsule..' e possui estado registrado '..sister.state..'.') or '')
+  if known(r.siblingNotes) then lines[#lines+1]='Complementaridade documentada: '..r.siblingNotes end
+  lines[#lines+1]='Recomenda-se considerar o vinculo no planejamento de atividades conjuntas e documentar as respostas individuais. O vinculo nao comprova dependencia biologica, sincronizacao ou parentesco genetico.'
+ end
+ local interpreted=interpretNotes(r)
+ if #interpreted>0 then lines[#lines+1]='ANALISE CONTEXTUAL DOS REGISTROS'; for _,v in ipairs(interpreted) do lines[#lines+1]=v end end
  if known(r.history) then lines[#lines+1]='Conforme o historico informado pela equipe: '..r.history end
  if known(r.notes) then lines[#lines+1]='Anotacao da equipe: '..r.notes end
  return table.concat(lines,'\n\n')
@@ -443,7 +479,7 @@ local function draw()
    T(v[1],422,y,10,280,11); T(value..'%',720,y,10,76,11)
    R(422,y+13,374,4,40,58,70); R(422,y+13,374*value/100,4,80,190,175)
   end
-  R(12,164,796,48,17,30,43); T('OBSERVACAO CLINICA / ASCLEPIUS',22,170,12,776,15); T('ABRA O RELATORIO PARA LER O PARECER COMPLETO',22,188,11,776,15)
+  R(12,164,796,48,17,30,43); T('OBSERVACAO CLINICA / ASCLEPIUS',22,170,12,776,15); local sister=siblingOf(r); T(sister and ('IRMA VINCULADA: '..sister.name) or 'ABRA O RELATORIO PARA LER O PARECER COMPLETO',22,188,11,776,15)
   local fy=218; R(8,fy,180,24,25,65,78); T('PAINEL',18,fy+5,14,160,17); gh(8,fy,180,24,function() page='overview'; offset=0 end); R(205,fy,180,24,25,55,70); T('REGISTROS',215,fy+5,14,160,17); gh(205,fy,180,24,function() page='list'; offset=0 end); R(405,fy,400,24,25,65,78); T('ASCLEPIUS / RELATORIO',415,fy+5,14,380,17); gh(405,fy,400,24,function() reportPage=1; page='report' end)
  end)
  else m.resetNative() end
@@ -511,8 +547,8 @@ local function edit(old)
    'Identificacao: '..summary(r.id),'Nome: '..summary(r.name),'Categoria: '..(categories[r.category] and categories[r.category].name or 'Nao classificado'),
    'Modelo: '..summary(r.model),'Geracao: '..summary(r.generation),'Funcao: '..summary(r.role),'Pronomes: '..summary(r.pronouns),
    'Proteses: '..summary(r.prostheses),'Partes de especies: '..summary(r.speciesParts),'DNA de especies: '..summary(r.speciesDNA),
-   'Capsula: '..summary(r.capsule),'Anotacoes manuais','Historico clinico','Observacao automatica / ASCLEPIUS','Salvar ficha','Cancelar'})
-  if not k or k==16 then return nil end
+   'Capsula: '..summary(r.capsule),'Anotacoes manuais','Historico clinico','Observacao automatica / ASCLEPIUS','Vinculo fraterno: '..summary(r.siblingId),'Complementaridade','Salvar ficha','Cancelar'})
+  if not k or k==18 then return nil end
   if k==1 then r.id=ask('Identificacao',r.id)
   elseif k==2 then r.name=ask('Nome',r.name)
   elseif k==3 then local q=menu('Categoria',{'A / Exploradores','B / Maquinarios','C / Magiologos','OMEGA / Combatentes','Sem categoria'}); if q then r.category=({'A','B','C','OMEGA'})[q] end
@@ -528,9 +564,17 @@ local function edit(old)
   elseif k==13 then r.history=ask('Historico clinico',r.history)
   elseif k==14 then r.reportVariant=(r.reportVariant or 1)%4+1; r.reportDate=os.epoch('utc'); r.clinicalNotes=clinical(r,r.reportVariant); showClinical(r)
   elseif k==15 then
+   local items={'Sem vinculo','Voltar'}; local ids={}
+   for _,v in ipairs(db) do if v~=original and (not v.siblingId or v.siblingId==(original and original.id)) then items[#items+1]=v.id..' / '..v.name; ids[#items]=v.id end end
+   local q=menu('Selecionar Replika irma',items); if q==1 then r.siblingId=nil; r.siblingNotes=nil elseif ids[q or 0] then r.siblingId=ids[q] end
+  elseif k==16 then r.siblingNotes=ask('Como as irmas se complementam?',r.siblingNotes)
+  elseif k==17 then
    local valid=r.id and r.id~='' and r.capsule and tonumber(r.capsule)>=1 and tonumber(r.capsule)<=22
    for _,v in ipairs(db) do if v~=original and (v.id==r.id or tonumber(v.capsule)==tonumber(r.capsule)) then valid=false end end
-   if valid then r.name=(r.name and r.name~='') and r.name or r.id; r.model=r.model or 'Replika'; r.generation=r.generation or '-'; r.role=r.role or '-'; r.notes=r.notes or ''; r.history=r.history or ''; r.implants=nil; r.sex=nil; if not r.state then apply(r,intrusion and 'CRITICA' or 'CRIOGENIA') end; r.reportDate=os.epoch('utc'); r.clinicalNotes=clinical(r,r.reportVariant); return r end
+   if valid then r.name=(r.name and r.name~='') and r.name or r.id; r.model=r.model or 'Replika'; r.generation=r.generation or '-'; r.role=r.role or '-'; r.notes=r.notes or ''; r.history=r.history or ''; r.implants=nil; r.sex=nil; if not r.state then apply(r,intrusion and 'CRITICA' or 'CRIOGENIA') end; r.reportDate=os.epoch('utc')
+    for _,v in ipairs(db) do if v~=original and original and v.siblingId==original.id then v.siblingId=nil; v.siblingNotes=nil; v.clinicalNotes=nil end end
+    local sister=siblingOf(r); if sister then sister.siblingId=r.id; sister.siblingNotes=r.siblingNotes; sister.clinicalNotes=nil end
+    r.clinicalNotes=clinical(r,r.reportVariant); return r end
    header('Informe ID unico e capsula livre'); sleep(2)
   end
  end
@@ -1040,7 +1084,7 @@ local function admin()
  while true do
   local c=menu('CONTROLE | '..#db..'/22 ocupadas | '..(intrusion and 'ALERTA' or 'NORMAL'),{'Cadastrar Replika','Gerenciar registro','Consultar registros','Testar NEXUS','Ativar invasao','Encerrar invasao','Restaurar todas as capsulas','Gerenciar monitores','Infraestrutura'})
   if c==1 then local v=edit(); if v then db[#db+1]=v; save() end
-  elseif c==2 then local i=choose(); if i then local r=db[i]; local action=menu(r.name..' / '..r.state,{'Editar ficha','Alterar estado criogenico','Restaurar criogenia','Remover registro','Voltar'}); if action==1 then local v=edit(r); if v then db[i]=v; save() end elseif action==2 then local st=menu('Estado criogenico',states); if st then apply(r,states[st]); if intrusion then apply(r,'CRITICA') end; save() end elseif action==3 and not intrusion then apply(r,'CRIOGENIA'); save() elseif action==4 and menu('Confirmar exclusao?',{'Cancelar','Remover definitivamente'})==2 then table.remove(db,i); page='list'; save() end end
+  elseif c==2 then local i=choose(); if i then local r=db[i]; local action=menu(r.name..' / '..r.state,{'Editar ficha','Alterar estado criogenico','Restaurar criogenia','Remover registro','Voltar'}); if action==1 then local v=edit(r); if v then db[i]=v; save() end elseif action==2 then local st=menu('Estado criogenico',states); if st then apply(r,states[st]); if intrusion then apply(r,'CRITICA') end; save() end elseif action==3 and not intrusion then apply(r,'CRIOGENIA'); save() elseif action==4 and menu('Confirmar exclusao?',{'Cancelar','Remover definitivamente'})==2 then for _,v in ipairs(db) do if v.siblingId==r.id then v.siblingId=nil; v.siblingNotes=nil; v.clinicalNotes=nil end end; table.remove(db,i); page='list'; save() end end
   elseif c==3 then local i=choose(); if i then selected=i; page='detail' end
   elseif c==4 then header('COMUNICACAO NEXUS'); if rednet.isOpen('top') then rednet.send(65,'REPLIKAS ONLINE','korps'); print('Mensagem enviada ao ID 65.') else print('Modem indisponivel') end; print('ENTER para voltar'); read()
   elseif c==5 then setIntrusion(true)
