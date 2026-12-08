@@ -2,7 +2,7 @@
 local G=(function()
  local path='replikas_gpu22.cfg'; local cfg={}; local active={}
  if fs.exists(path) then local f=fs.open(path,'r'); cfg=textutils.unserialize(f.readAll()) or {}; f.close() end
- local function save() local f=assert(fs.open(path,'w')); f.write(textutils.serialize(cfg)); f.close() end
+ local function save() if fs.exists(path) and not fs.exists(path..'.original') then fs.copy(path,path..'.original') end; local f=assert(fs.open(path,'w')); f.write(textutils.serialize(cfg)); f.close() end
  local function sideFor(cap) return cap<=7 and 'front' or cap<=15 and 'right' or 'left' end
  local function getId(n)
   local c=cfg[n]; if not c then return end
@@ -326,9 +326,34 @@ local function scanRoom()
  if cancelled or failed or #found==0 then print('Banco anterior preservado.') end
  print('ENTER para voltar'); read()
 end
+local function physicalName(c)
+ for n,v in pairs(G.cfg) do
+  if n~=MAIN and v[1]==c[1] and v[2]==c[2] and v[3]==c[3] and v[4]==c[4] then return n end
+ end
+end
+local function identifyPositions()
+ local made={}
+ local ok,err=pcall(function()
+  for i,c in ipairs(scanned) do
+   local n=physicalName(c)
+   if n then flash[n]=os.epoch('utc')+60000
+   else
+    local side=G.sideFor(i); local g=assert(peripheral.wrap(side),'GPU ausente '..side)
+    local id=g.createDisplayAt(table.unpack(c,1,6))
+    assert(type(id)=='number','Display indisponivel '..i)
+    made[#made+1]={g,id}
+    g.clear(id,8,14,20); g.drawText(id,string.format('%02d',i),12,12,185,230,245,'DejaVu Sans',38,'bold'); g.updateDisplay(id)
+   end
+  end
+  header('IDENTIFICACAO / 60 SEGUNDOS'); print('Anote os numeros fisicos. ENTER encerra.'); read()
+ end)
+ for _,v in ipairs(made) do pcall(v[1].removeDisplay,v[2]) end
+ for n in pairs(flash) do flash[n]=nil end
+ if not ok then header('FALHA DE IDENTIFICACAO'); print(tostring(err)); read() end
+end
 local function infrastructure()
  while true do
-  local a=menu('INFRAESTRUTURA / '..#scanned..' MONITORES',{'Escanear sala criogenica','Banco de monitores','Diagnostico DirectGPU','Voltar'})
+  local a=menu('INFRAESTRUTURA / '..#scanned..' MONITORES',{'Escanear sala criogenica','Banco de monitores','Diagnostico DirectGPU','Identificar posicoes','Vincular por toque','Voltar'})
   if a==1 then if commands and commands.getBlockInfos and commands.getBlockInfo then local ok,e=pcall(scanRoom); if not ok then header('FALHA DE SCAN'); print(e); read() end else header('API Commands ausente'); read() end
   elseif a==2 then
    local opts={}; for i,c in ipairs(scanned) do opts[i]=string.format('%02d | %d %d %d | %s',i,c[1],c[2],c[3],c[4]) end; opts[#opts+1]='Voltar'
@@ -344,6 +369,26 @@ local function infrastructure()
     end
    end
   elseif a==3 then header('DIRECTGPU / DIAGNOSTICO'); for _,side in ipairs({'front','right','left'}) do local g=peripheral.wrap(side); local ok,v=pcall(function() return #g.listDisplays() end); print(side..' : '..(ok and tostring(v)..' displays' or 'OFFLINE')) end; read()
+  elseif a==4 then identifyPositions()
+  elseif a==5 then
+   local opts={}
+   for i,c in ipairs(scanned) do local n=physicalName(c); opts[i]=string.format('%02d | %d %d %d | %s',i,c[1],c[2],c[3],n and ('CAP '..tostring(links[n] or '--')) or 'LIVRE') end
+   opts[#opts+1]='Voltar'
+   local i=menu('POSICAO FISICA',opts); local c=scanned[i or 0]
+   if c then
+    header('TOQUE NO MONITOR DA POSICAO '..i); print('BACKSPACE cancela'); touchPick=true
+    local n
+    while true do local e,k=os.pullEvent(); if e=='key' and (k==keys.backspace or k==keys.escape) then break elseif e=='monitor_touch' and k~=MAIN and peripheral.hasType(k,'monitor') then n=k; break end end
+    touchPick=false
+    if n and tonumber(links[n]) then
+     local cap=tonumber(links[n])
+     if menu('CONFIRMAR '..n..' / CAP '..cap,{'Cancelar','Vincular display'})==2 then
+      local v={table.unpack(c,1,6)}; v.side=G.sideFor(cap)
+      local ok,e=pcall(G.bind,n,v); miniGPU[n]=nil; miniCache[n]=nil
+      header(ok and 'DISPLAY VINCULADO' or 'FALHA GPU'); print(tostring(e)); read()
+     end
+    end
+   end
   else return end
  end
 end
@@ -400,7 +445,7 @@ local function drawMinis(live)
    mid(h-2,tostring(r.temp)..' C'); mid(h-1,tostring(r.bpm)..' BPM'); mid(h,'EST '..r.stability..'%')
    end
    render(); a.native(function(pw,ph,rect,txt,mark)
-    local sx,sy=pw/164,ph/81; local function T(t,x,y,z) txt(t,x*sx,y*sy,z*sy,185,230,245,true) end
+    local sx,sy=pw/164,ph/81; local function T(t,x,y,z) txt(t,x*sx,y*sy,z*math.min(sx,sy),185,230,245,true) end; rect(0,0,pw,2*sy,75,150,170); rect(0,79*sy,pw,2*sy,40,85,100)
     mark(5*sx,3*sy,65*sx); T(cap and string.format('CAP %02d',cap) or 'SEM VINCULO',78,3,12)
     if flash[n] and flash[n]>os.epoch('utc') then T(n,5,30,13); return end
     T(r and tostring(r.name):sub(1,18) or 'CAPSULA VAZIA',5,24,15)
