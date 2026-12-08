@@ -37,6 +37,26 @@ local G=(function()
    for j,v in ipairs(found) do print(j..': '..table.concat(v,' ')) end
    print('Encontrados: '..#found..' / 4'); return true
   end
+  if a[1]=='gpu-identify' then
+   assert(gpu,'GPU ausente')
+   local f=assert(fs.open('nexus_scan.db','r')); local found=textutils.unserialize(f.readAll()); f.close()
+   assert(type(found)=='table' and #found==4,'Execute gpu-scan primeiro')
+   local made={}
+   local ok,err=pcall(function()
+    for j,v in ipairs(found) do
+     local face=({west='east',east='west'})[v[4]] or v[4]
+     local id
+     for _,d in ipairs(gpu.listDisplays()) do local i=gpu.getDisplayInfo(d); if i.x==v[1] and i.y==v[2] and i.z==v[3] and i.facing==face then id=d; break end end
+     if not id then id=gpu.createDisplayAt(v[1],v[2],v[3],face,v[5],v[6]); assert(type(id)=='number','Falha display '..j); made[#made+1]=id end
+     local i=gpu.getDisplayInfo(id)
+     gpu.clear(id,8,24,36); gpu.drawText(id,'NEXUS / '..string.format('%02d',j),10,10,185,230,245,'DejaVu Sans',math.max(12,math.floor(i.pixelHeight/4)),'bold'); gpu.updateDisplay(id)
+    end
+    print('Anote o numero de cada monitor. ENTER encerra.'); read()
+   end)
+   for _,id in ipairs(made) do pcall(gpu.removeDisplay,id) end
+   if not ok then print(tostring(err)) end
+   return true
+  end
   if a[1]=='gpu-list' then if gpu then for _,id in ipairs(gpu.listDisplays()) do print(textutils.serialize(gpu.getDisplayInfo(id))) end end; return true end
   if a[1]=='gpu-bind' then
    assert(gpu,'GPU ausente'); local n=a[2]; assert(n and peripheral.hasType(n,'monitor'),'Monitor invalido')
