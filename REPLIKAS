@@ -217,24 +217,48 @@ local links,flash={},{}
 local touchPick=false
 local miniNames
 local function clinical(r,variant)
- local function val(v) return v~=nil and tostring(v)~='' and tostring(v)~='-' and tostring(v) or 'nao informado' end
+ local function known(v) return v~=nil and tostring(v)~='' and tostring(v)~='-' and tostring(v):lower()~='nao informado' end
  local function describe(v)
-  if type(v)=='table' then return #v==0 and 'nenhum registrado' or table.concat(v,', ') end
-  return val(v)
+  if type(v)=='table' then if #v==0 then return nil,true end; if #v==1 then return tostring(v[1]) end; return table.concat(v,', ',1,#v-1)..' e '..tostring(v[#v]) end
+  if known(v) then return tostring(v) end
  end
- local cat=categories[r.category]
- local lines={}
- lines[1]=(variant==2 and 'Avaliacao documental de ' or 'Registro clinico de ')..val(r.name)..', ID '..val(r.id)..', capsula '..val(r.capsule)..'. Modelo '..val(r.model)..', geracao '..val(r.generation)..'. Sexo: '..val(r.sex)..'.'
- lines[2]='Classificacao: '..(cat and cat.name or 'nao informada')..'. Funcao: '..val(r.role)..'.'
- lines[3]='Proteses registradas: '..describe(r.prostheses or r.implants)..'. A avaliacao funcional depende de exame apos reativacao.'
- lines[4]='Caracteristicas anatomicas de outras especies: '..describe(r.speciesParts)..'. DNA de outras especies: '..describe(r.speciesDNA)..'. Os dados nao permitem inferir compatibilidade genetica ou origem de cada estrutura.'
- lines[5]='Estado registrado: '..val(r.state)..'. Temperatura: '..val(r.temp)..' C. Frequencia cardiaca: '..val(r.bpm)..' BPM. Integridade: '..val(r.integrity)..'%. Estabilidade: '..val(r.stability)..'%.'
- if r.state=='CRITICA' then lines[6]='Prioridade emergencial. Recomenda-se avaliacao da unidade pela equipe de preservacao.'
- elseif r.state=='INSTAVEL' or (tonumber(r.stability) or 100)<70 or (tonumber(r.integrity) or 100)<80 then lines[6]='Parametros reduzidos ou instaveis. Recomenda-se acompanhamento reforcado.'
- elseif r.state=='CRIOGENIA' then lines[6]='Unidade em preservacao criogenica. Recomenda-se acompanhamento dos parametros e avaliacao antes da reativacao.'
- else lines[6]='Recomenda-se acompanhamento conforme os parametros registrados.' end
- if r.history and r.history~='' then lines[#lines+1]='Historico informado: '..r.history end
- if r.notes and r.notes~='' then lines[#lines+1]='Observacoes da equipe: '..r.notes end
+ local cat=categories[r.category]; local lines={}
+ local style=(tonumber(variant) or 1)%4
+ local starts={'A documentacao clinica identifica','O registro de preservacao descreve','A avaliacao dos dados cadastrais identifica','Consta no arquivo clinico'}
+ local intro=starts[style+1]..' a unidade '..(known(r.name) and r.name or 'sem nome registrado')
+ if known(r.id) then intro=intro..', identificacao '..r.id end
+ if known(r.capsule) then intro=intro..', vinculada a capsula '..r.capsule end
+ intro=intro..'.'
+ if known(r.model) then intro=intro..' O modelo registrado corresponde a '..r.model..'.' end
+ if known(r.generation) then intro=intro..' Pertence a geracao '..r.generation..'.' end
+ if known(r.sex) then intro=intro..' O sexo biologico consta como '..r.sex:lower()..'.' end
+ if cat then intro=intro..' Integra a divisao de '..cat.name:lower()..'.' end
+ if known(r.role) then intro=intro..' Sua funcao designada e '..r.role:lower()..'.' end
+ lines[#lines+1]=intro
+ local p,empty=describe(r.prostheses or r.implants)
+ local anatomy,ae=describe(r.speciesParts); local dna,de=describe(r.speciesDNA)
+ local bio={}
+ if p then bio[#bio+1]=({'A ficha documenta a presenca de proteses: ','A configuracao corporal inclui as seguintes proteses: ','O registro biomecanico descreve proteses em: ','Foram cadastradas as seguintes proteses: '})[style+1]..p..'.'
+ elseif empty then bio[#bio+1]='Nao constam proteses na selecao registrada.' else bio[#bio+1]='A configuracao protetica ainda nao foi informada.' end
+ if anatomy then bio[#bio+1]='A descricao anatomica inclui estruturas de outras especies, especificamente '..anatomy..'.' elseif ae then bio[#bio+1]='Nao foram selecionadas estruturas de outras especies.' end
+ if dna then bio[#bio+1]='A composicao genetica documentada inclui DNA de origem '..dna..'.' elseif de then bio[#bio+1]='Nao consta DNA adicional na selecao registrada.' end
+ if not anatomy and not ae and not dna and not de then bio[#bio+1]='A composicao anatomica e genetica adicional permanece sem documentacao.' end
+ lines[#lines+1]=table.concat(bio,' ')
+ local state=r.state; local integrity=tonumber(r.integrity); local stability=tonumber(r.stability)
+ local status=state=='CRIOGENIA' and 'A unidade encontra-se sob preservacao criogenica.' or state=='ATIVA' and 'A unidade consta em estado ativo.' or state=='CRITICA' and 'O registro indica comprometimento critico da unidade.' or state=='INSTAVEL' and 'O estado registrado indica instabilidade.' or 'O estado de preservacao ainda nao foi informado.'
+ local metrics={}
+ if known(r.temp) then metrics[#metrics+1]='temperatura de '..r.temp..' C' end
+ if known(r.bpm) then metrics[#metrics+1]='frequencia cardiaca de '..r.bpm..' BPM' end
+ if integrity then metrics[#metrics+1]='integridade de '..integrity..'%' end
+ if stability then metrics[#metrics+1]='estabilidade de '..stability..'%' end
+ if #metrics>0 then status=status..' Os parametros cadastrados indicam '..table.concat(metrics,', ')..'.' end
+ if state=='CRITICA' then status=status..' Recomenda-se avaliacao prioritaria pela equipe de preservacao.'
+ elseif state=='INSTAVEL' or (integrity and integrity<80) or (stability and stability<70) then status=status..' Recomenda-se acompanhamento reforcado dos parametros reduzidos.'
+ elseif integrity==100 and stability==100 then status=status..' Os indices registrados nao indicam reducao de integridade ou estabilidade.' end
+ if state=='CRIOGENIA' then status=status..' Recomenda-se avaliacao antes da reativacao.' end
+ lines[#lines+1]=status
+ if known(r.history) then lines[#lines+1]='Conforme o historico informado pela equipe: '..r.history end
+ if known(r.notes) then lines[#lines+1]='Anotacao da equipe: '..r.notes end
  return table.concat(lines,'\n\n')
 end
 local function wrapClinical(s,width)
@@ -387,7 +411,7 @@ local function draw()
    T(v[1],422,y,10,280,11); T(value..'%',720,y,10,76,11)
    R(422,y+13,374,4,40,58,70); R(422,y+13,374*value/100,4,80,190,175)
   end
-  R(12,164,796,48,17,30,43); T('OBSERVACOES / '..tostring(r.notes or ''),22,170,12,776,15); T('HISTORICO / '..tostring(r.history or '-'),22,188,11,776,15)
+  R(12,164,796,48,17,30,43); T('OBSERVACAO CLINICA / ASCLEPIUS',22,170,12,776,15); T('ABRA O RELATORIO PARA LER O PARECER COMPLETO',22,188,11,776,15)
   local fy=218; R(8,fy,180,24,25,65,78); T('PAINEL',18,fy+5,14,160,17); gh(8,fy,180,24,function() page='overview'; offset=0 end); R(205,fy,180,24,25,55,70); T('REGISTROS',215,fy+5,14,160,17); gh(205,fy,180,24,function() page='list'; offset=0 end); R(405,fy,400,24,25,65,78); T('ASCLEPIUS / RELATORIO',415,fy+5,14,380,17); gh(405,fy,400,24,function() reportPage=1; page='report' end)
  end)
  else m.resetNative() end
@@ -455,7 +479,7 @@ local function edit(old)
    'Identificacao: '..summary(r.id),'Nome: '..summary(r.name),'Categoria: '..(categories[r.category] and categories[r.category].name or 'Nao classificado'),
    'Modelo: '..summary(r.model),'Geracao: '..summary(r.generation),'Funcao: '..summary(r.role),'Sexo: '..summary(r.sex),
    'Proteses: '..summary(r.prostheses),'Partes de especies: '..summary(r.speciesParts),'DNA de especies: '..summary(r.speciesDNA),
-   'Capsula: '..summary(r.capsule),'Observacoes','Historico clinico','Gerar / consultar relatorio ASCLEPIUS','Salvar ficha','Cancelar'})
+   'Capsula: '..summary(r.capsule),'Anotacoes manuais','Historico clinico','Observacao automatica / ASCLEPIUS','Salvar ficha','Cancelar'})
   if not k or k==16 then return nil end
   if k==1 then r.id=ask('Identificacao',r.id)
   elseif k==2 then r.name=ask('Nome',r.name)
@@ -470,11 +494,11 @@ local function edit(old)
   elseif k==11 then local items,nums={},{}; for n=1,22 do local used=false; for _,v in ipairs(db) do if v~=original and tonumber(v.capsule)==n then used=true end end; if not used then items[#items+1]=string.format('CAP %02d / DISPONIVEL',n); nums[#items]=n end end; items[#items+1]='Voltar'; local q=menu('Selecionar capsula',items); if nums[q or 0] then r.capsule=nums[q] end
   elseif k==12 then r.notes=ask('Observacoes',r.notes)
   elseif k==13 then r.history=ask('Historico clinico',r.history)
-  elseif k==14 then r.reportVariant=(r.reportVariant or 1)%2+1; r.reportDate=os.epoch('utc'); showClinical(r)
+  elseif k==14 then r.reportVariant=(r.reportVariant or 1)%4+1; r.reportDate=os.epoch('utc'); r.clinicalNotes=clinical(r,r.reportVariant); showClinical(r)
   elseif k==15 then
    local valid=r.id and r.id~='' and r.capsule and tonumber(r.capsule)>=1 and tonumber(r.capsule)<=22
    for _,v in ipairs(db) do if v~=original and (v.id==r.id or tonumber(v.capsule)==tonumber(r.capsule)) then valid=false end end
-   if valid then r.name=(r.name and r.name~='') and r.name or r.id; r.model=r.model or 'Replika'; r.generation=r.generation or '-'; r.role=r.role or '-'; r.notes=r.notes or ''; r.history=r.history or ''; r.implants=nil; if not r.state then apply(r,intrusion and 'CRITICA' or 'CRIOGENIA') end; r.reportDate=os.epoch('utc'); return r end
+   if valid then r.name=(r.name and r.name~='') and r.name or r.id; r.model=r.model or 'Replika'; r.generation=r.generation or '-'; r.role=r.role or '-'; r.notes=r.notes or ''; r.history=r.history or ''; r.implants=nil; if not r.state then apply(r,intrusion and 'CRITICA' or 'CRIOGENIA') end; r.reportDate=os.epoch('utc'); r.clinicalNotes=clinical(r,r.reportVariant); return r end
    header('Informe ID unico e capsula livre'); sleep(2)
   end
  end
