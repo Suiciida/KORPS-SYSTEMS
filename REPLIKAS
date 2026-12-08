@@ -570,9 +570,49 @@ local function directTouchAssistant()
  for _,d in ipairs(displays) do G.forget(d.name); miniGPU[d.name]=nil; miniCache[d.name]=nil end
  if not ok then header('VINCULACAO / FALHA'); print(tostring(err)); read() end
 end
+local function restartMonitors()
+ if menu('REINICIAR MONITORES',{'Cancelar','Reiniciar 23 monitores'})~=2 then return end
+ setupPaused=true; touchPick=true
+ local total,failed=0,0
+ local ok,err=pcall(function()
+  header('REINICIALIZACAO GRAFICA')
+  for n,v in pairs(G.cfg) do
+   local success,why=pcall(function()
+    local g=assert(peripheral.wrap(v.side),'GPU offline')
+    local found=false
+    for _,id in ipairs(g.listDisplays()) do
+     local i=g.getDisplayInfo(id)
+     if i and gpuMatches(i,v) then
+      g.clear(id,0,0,0); g.updateDisplay(id); found=true; break
+     end
+    end
+    assert(found,'Display ausente')
+   end)
+   if success then total=total+1 else failed=failed+1; gpuLog(n,'restart',why) end
+   sleep(.08)
+  end
+  sleep(1)
+ end)
+ for n in pairs(G.cfg) do G.forget(n); miniGPU[n]=nil; miniCache[n]=nil end
+ local mainOk,newMain=pcall(function()
+  local a=assert(G.wrap(MAIN),'Monitor principal offline')
+  a.setTextScale(.5)
+  a.setPaletteColor(colors.black,0x080e14); a.setPaletteColor(colors.gray,0x263745); a.setPaletteColor(colors.cyan,0xb9e6f4)
+  return a
+ end)
+ if mainOk then m=newMain else gpuLog(MAIN,'restart',newMain) end
+ setupPaused=false; touchPick=false
+ header('REINICIALIZACAO CONCLUIDA')
+ print('Displays limpos: '..total..' / 23')
+ print('Falhas: '..failed)
+ if not ok then print(tostring(err)); gpuLog(MAIN,'restart',err) end
+ if not mainOk then print('Falha ao renovar monitor principal') end
+ print('Aguarde a renderizacao normal.')
+ read()
+end
 local function infrastructure()
  while true do
-  local a=menu('INFRAESTRUTURA / '..#scanned..' MONITORES',{'Escanear sala criogenica','Banco de monitores','Diagnostico DirectGPU','Identificar posicoes','Vincular por toque','Assistente DirectGPU','Vinculacao sequencial GPU','Voltar'})
+  local a=menu('INFRAESTRUTURA / '..#scanned..' MONITORES',{'Escanear sala criogenica','Banco de monitores','Diagnostico DirectGPU','Identificar posicoes','Vincular por toque','Assistente DirectGPU','Vinculacao sequencial GPU','Reiniciar monitores','Voltar'})
   if a==1 then if commands and commands.getBlockInfos and commands.getBlockInfo then local ok,e=pcall(scanRoom); if not ok then header('FALHA DE SCAN'); print(e); read() end else header('API Commands ausente'); read() end
   elseif a==2 then
    local opts={}; for i,c in ipairs(scanned) do opts[i]=string.format('%02d | %d %d %d | %s',i,c[1],c[2],c[3],c[4]) end; opts[#opts+1]='Voltar'
@@ -610,6 +650,7 @@ local function infrastructure()
    end
   elseif a==6 then setupAssistant()
   elseif a==7 then directTouchAssistant()
+  elseif a==8 then restartMonitors()
   else return end
  end
 end
@@ -702,7 +743,7 @@ telemetry=function()
  for i,r in ipairs(db) do local v={}; for k,x in pairs(r) do v[k]=x end; if v.bpm>0 then v.bpm=math.max(1,v.bpm+math.floor(2*math.sin(t/3+i)+0.5)) end; v.temp=v.temp+math.floor(1.5*math.sin(t/8+i)+0.5); records[i]=v end
  return records
 end
-local function display() while true do frame=frame+1; if frame%2==1 then draw() end; drawMinis(telemetry()); local timer=os.startTimer(0.10); while true do local e,a,b,c=os.pullEvent(); if e=='timer' and a==timer then break elseif e=='peripheral' or e=='peripheral_detach' then miniCache[a]=nil; miniGPU[a]=nil; G.forget(a) elseif e=='monitor_touch' and a==MAIN and not touchPick then for _,h in ipairs(hits) do if b>=h[1] and b<=h[2] and c==h[3] then h[4](); break end end; draw() end end end end
+local function display() while true do frame=frame+1; if frame%2==1 and not setupPaused then draw() end; drawMinis(telemetry()); local timer=os.startTimer(0.10); while true do local e,a,b,c=os.pullEvent(); if e=='timer' and a==timer then break elseif e=='peripheral' or e=='peripheral_detach' then miniCache[a]=nil; miniGPU[a]=nil; G.forget(a) elseif e=='monitor_touch' and a==MAIN and not touchPick then for _,h in ipairs(hits) do if b>=h[1] and b<=h[2] and c==h[3] then h[4](); break end end; draw() end end end end
 local function network()
  while true do
   openLink()
