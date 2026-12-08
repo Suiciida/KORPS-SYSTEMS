@@ -351,6 +351,7 @@ local function identifyPositions()
  for n in pairs(flash) do flash[n]=nil end
  if not ok then header('FALHA DE IDENTIFICACAO'); print(tostring(err)); read() end
 end
+local setupAck={}
 local function setupAssistant()
  if #scanned~=22 then header('NECESSARIO SCAN DE 22 MONITORES'); read(); return end
  local progressPath='replikas_setup.db'
@@ -390,6 +391,30 @@ local function setupAssistant()
     if not cap or cap>22 then return end
     local n=old
     if not n then
+     -- The temporary GPU overlay is removed above so the native monitor can receive clicks.
+     header('TOQUE NA POSICAO '..i)
+     print('Toque no monitor que estava destacado.')
+     print('ENTER: selecao manual | BACKSPACE: cancelar')
+     touchPick=true
+     while true do
+      local e,name=os.pullEvent()
+      if e=='monitor_touch' and name~=MAIN and peripheral.hasType(name,'monitor') then
+       n=name; break
+      elseif e=='key' and name==keys.enter then break
+      elseif e=='key' and (name==keys.backspace or name==keys.escape) then touchPick=false; return end
+     end
+     touchPick=false
+     if n then
+      local p=peripheral.wrap(n)
+      -- Pause the normal mini renderer while showing acknowledgement.
+      setupAck[n]=os.epoch('utc')+2500
+      miniCache[n]=nil
+      sleep(2)
+      setupAck[n]=nil; miniCache[n]=nil
+      if menu('TOQUE RECEBIDO / '..n,{'Confirmar monitor tocado','Escolher manualmente','Cancelar'})~=1 then n=nil end
+     end
+    end
+    if not n then
      local names=miniNames(); local choices={}
      for j,name in ipairs(names) do choices[j]=name..' / CAP '..tostring(links[name] or '--') end
      choices[#choices+1]='Cancelar'
@@ -415,6 +440,7 @@ local function setupAssistant()
     local f=assert(fs.open(progressPath,'w')); f.write(textutils.serialize(done)); f.close()
    end)
    touchPick=false
+   for name in pairs(setupAck) do setupAck[name]=nil; miniCache[name]=nil end
    if temporary then pcall(g.removeDisplay,id) end
    if old then flash[old]=nil end
    if not ok then header('ASSISTENTE / FALHA'); print(tostring(err)); read(); return end
@@ -494,6 +520,12 @@ local function drawMinis(live)
    local a=miniGPU[n]; if not a then a=G.wrap(n); miniGPU[n]=a; a.setPaletteColor(C.black,0x080e14); a.setPaletteColor(C.cyan,0xb9e6f4); a.setPaletteColor(C.gray,0x263745) end; if a.getTextScale()~=0.5 then a.setTextScale(0.5) end
    local w,h=a.getSize(); local cap=tonumber(links[n]); local key=cap and tostring(cap) or ''; local r=byCapsule[key]; local fg=C.cyan
    if r then fg=r.state=='CRITICA' and C.red or r.state=='INSTAVEL' and C.orange or C.cyan end
+   if setupAck[n] and setupAck[n]>os.epoch('utc') then
+    a.setBackgroundColor(C.green); a.setTextColor(C.white); a.clear()
+    a.setCursorPos(math.max(1,math.floor((w-2)/2)+1),math.max(1,math.ceil(h/2))); a.write('OK')
+    a.native(function(pw,ph,rect,txt) rect(0,0,pw,ph,20,145,65); txt('OK',pw*0.30,ph*0.22,math.min(pw,ph)*0.42,255,255,255,true) end)
+    a.flush(); miniCache[n]=nil; return
+   end
    local bg=C.black
    if flash[n] and flash[n]>os.epoch('utc') then bg=frame%6<3 and C.cyan or C.black; fg=bg==C.black and C.cyan or C.black end
    local cache=miniCache[n]; if not cache or cache.bg~=bg or cache.w~=w or cache.h~=h then a.setBackgroundColor(bg); a.clear(); cache={bg=bg,w=w,h=h,rows={}}; miniCache[n]=cache end
