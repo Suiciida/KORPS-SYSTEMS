@@ -12,6 +12,31 @@ local G=(function()
   local id=gpu.createDisplayWithResolution(table.unpack(c)); return id,gpu.getDisplayInfo(id)
  end
  local function setup(a)
+  if a[1]=='gpu-scan' then
+   assert(commands and commands.getBlockInfos,'Command Computer necessario')
+   local found={}; local seen={}; local done=0
+   for y=27,49 do
+    for x=83,102 do
+     local blocks=commands.getBlockInfos(x,y,561,x,y,580)
+     assert(#blocks==20,'Resposta inesperada do scanner')
+     for j,b in ipairs(blocks) do
+      if b.name=='computercraft:monitor_advanced' or b.name=='computercraft:monitor_normal' then
+       local z=560+j; local i=commands.getBlockInfo(x,y,z); local n=i.nbt or {}; local f=(i.state or {}).facing
+       local w,h=tonumber(n.Width),tonumber(n.Height)
+       if w and h and tonumber(n.XIndex)==0 and tonumber(n.YIndex)==0 and f then
+        local key=x..','..y..','..z
+        if not seen[key] then seen[key]=true; found[#found+1]={x,y,z,f,w,h} end
+       end
+      end
+     end
+     done=done+20; sleep(0)
+    end
+    print('SCAN '..done..'/9200 | '..#found..' monitores')
+   end
+   if #found>0 then local f=assert(fs.open('nexus_scan.db','w')); f.write(textutils.serialize(found)); f.close() end
+   for j,v in ipairs(found) do print(j..': '..table.concat(v,' ')) end
+   print('Encontrados: '..#found..' / 4'); return true
+  end
   if a[1]=='gpu-list' then if gpu then for _,id in ipairs(gpu.listDisplays()) do print(textutils.serialize(gpu.getDisplayInfo(id))) end end; return true end
   if a[1]=='gpu-bind' then
    assert(gpu,'GPU ausente'); local n=a[2]; assert(n and peripheral.hasType(n,'monitor'),'Monitor invalido')
