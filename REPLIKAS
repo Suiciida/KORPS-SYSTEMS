@@ -76,7 +76,9 @@ local G=(function()
    local ok,e=pcall(function()
     local pw,ph=info.pixelWidth,info.pixelHeight
     local function rect(x,y,w,h,r,g,b) gpu.fillRect(id,math.floor(x),math.floor(y),math.max(1,math.floor(w)),math.max(1,math.floor(h)),r,g,b) end
-    local function txt(t,x,y,size,r,g,b,bold) gpu.drawText(id,tostring(t),math.floor(x),math.floor(y),r or 225,g or 239,b or 245,'DejaVu Sans',math.max(8,math.floor(size)),bold and 'bold' or 'plain') end
+    local function txt(t,x,y,size,r,g,b,bold)
+     gpu.drawText(id,tostring(t),math.floor(x),math.floor(y),r or 225,g or 239,b or 245,'DejaVu Sans',math.max(8,math.floor(size*.82)),bold and 'bold' or 'plain')
+    end
     local function mark(x,y,w)
      local physical=n=='back' and 5/3 or 1
      local h=w*193/763*ph/pw*physical
@@ -218,15 +220,16 @@ local function draw()
    local x=(1+(j-1)%8*cw)*820/W; local y=(7+math.floor((j-1)/8)*ch)*243/H; local ww=cw*820/W-4; local hh=ch*243/H-3; local r=by[n]
    local rr,gg,bb=65,85,99; if r then rr,gg,bb=80,205,185; if r.state=='CRITICA' then rr,gg,bb=240,75,75 elseif r.state=='INSTAVEL' then rr,gg,bb=235,165,65 end end
    local cat=r and categories[r.category]; if cat then rr,gg,bb=table.unpack(cat.rgb) end
-   R(x,y,ww,hh,15,29,42); R(x+3,y+2,ww-5,2,35,53,65); R(x+3,y+15,ww-6,1,30,49,63); R(x,y,ww,1,rr,gg,bb); R(x,y,2,hh,rr,gg,bb)
+   R(x,y,ww,hh,13,25,35); R(x+3,y+2,ww-5,14,22,39,51); R(x+3,y+16,ww-6,1,40,58,70); R(x,y,2,hh,rr,gg,bb)
+   if r and r.state=='CRITICA' then R(x,y,ww,2,255,45,45) elseif r and r.state=='INSTAVEL' then R(x,y,ww,2,245,160,50) end
    T(string.format('%02d',n),x+6,y+3,15,225,240,245,true)
    if cat then emblem(r.category,(x+ww-17)*sx,(y+3)*sy,12*sx,12*sy) else R(x+ww-9,y+5,3,3,rr,gg,bb) end
-   T(r and tostring(r.name):sub(1,7) or 'VAZIA',x+28,y+5,10,185,220,230,true)
+   T(r and tostring(r.name):sub(1,12) or 'LIVRE',x+6,y+18,12,220,235,245,true)
    if r then
-    T(tostring(r.temp)..' C',x+6,y+19,10,rr,gg,bb,true); T(tostring(r.bpm)..' BPM',x+49,y+19,9,185,220,230)
-    R(x+6,y+31,ww-12,2,36,52,65); R(x+6,y+31,(ww-12)*math.max(0,math.min(100,r.integrity))/100,2,rr,gg,bb); local wave={0,0,0,1,0,-2,5,-3,0,0,1,0}; for k=0,math.floor(ww-14),3 do local d=(tonumber(r.bpm) or 0)>0 and wave[(math.floor(k/3)-frame)%#wave+1] or 0; R(x+6+k,y+hh-8-d,3,1,rr,gg,bb) end
+    T(tostring(r.temp)..' C',x+6,y+31,11,rr,gg,bb,true); T(tostring(r.bpm)..' BPM',x+49,y+31,11,185,220,230)
+    R(x+6,y+43,ww-12,2,36,52,65); R(x+6,y+43,(ww-12)*math.max(0,math.min(100,r.integrity))/100,2,rr,gg,bb); local wave={0,0,0,1,0,-2,5,-3,0,0,1,0}; for k=0,math.floor(ww-14),3 do local d=(tonumber(r.bpm) or 0)>0 and wave[(math.floor(k/3)-frame)%#wave+1] or 0; R(x+6+k,y+hh-8-d,3,1,rr,gg,bb) end
    else
-    label('STANDBY',x+6,y+21,9); R(x+ww-17,y+18,9,14,45,65,78); R(x+ww-15,y+20,5,10,17,30,40); R(x+6,y+hh-7,ww-12,1,35,53,65); R(x+6+(frame+n*7)%math.max(1,math.floor(ww-18)),y+hh-7,5,1,65,90,105)
+    label('STANDBY',x+6,y+33,11); R(x+ww-17,y+18,9,14,45,65,78); R(x+ww-15,y+20,5,10,17,30,40); R(x+6,y+hh-7,ww-12,1,35,53,65); R(x+6+(frame+n*7)%math.max(1,math.floor(ww-18)),y+hh-7,5,1,65,90,105)
    end
   end end
   local fy=(H-4)*243/H; R(8,fy-2,108,15,25,45,55); T('REGISTROS  >',12,fy,11,185,230,245,true)
@@ -789,14 +792,14 @@ local function drawMinis(live)
     local function T(t,x,y,z) txt(tostring(t),x*sx,y*sy,z*math.min(sx,sy),185,230,245,true) end
     R(0,0,164,20,15,29,42); R(0,0,164,2,rr,gg,bb); mark(5*sx,3*sy,65*sx); T(cap and string.format('CAP %02d',cap) or 'SEM VINCULO',82,3,12)
     if flash[n] and flash[n]>os.epoch('utc') then T(n,5,30,13); return end
-    R(4,23,113,54,16,29,40); R(121,23,39,54,20,37,49); R(126,27,29,46,rr,gg,bb); R(128,29,25,42,9,19,29)
+    R(4,23,156,54,16,29,40); R(112,25,46,34,15,29,42); R(4,60,156,17,9,19,29); R(4,59,156,1,40,65,80)
     if r then
-     T(tostring(r.name):sub(1,15),7,25,13); T(r.state,7,39,10); T(r.temp..' C / '..r.bpm..' BPM',7,50,10)
-     local wave={0,0,2,0,-4,7,-4,0}; for j=0,24 do local d=r.bpm>0 and wave[(j-frame)%8+1] or 0; R(7+j*4,67-d,3,1,rr,gg,bb) end
-     if cat then emblem(r.category,129*sx,34*sy,24*sx,32*sy) else R(138,33,6,7,rr,gg,bb); R(135,42,12,13,rr,gg,bb); R(136,56,4,10,rr,gg,bb); R(142,56,4,10,rr,gg,bb) end
+     T(tostring(r.name):sub(1,18),7,25,16); T(r.state,7,39,12); T(r.temp..' C / '..r.bpm..' BPM',7,49,12)
+     local wave={0,0,2,0,-4,7,-4,0}; for j=0,36 do local d=r.bpm>0 and wave[(j-frame)%8+1] or 0; R(7+j*4,69-d,4,1,rr,gg,bb) end
+     if cat then emblem(r.category,114*sx,26*sy,42*sx,31*sy) else R(138,33,6,7,rr,gg,bb); R(135,42,12,13,rr,gg,bb); R(136,56,4,10,rr,gg,bb); R(142,56,4,10,rr,gg,bb) end
      if r.state=='CRITICA' then R(4,23,3,54,255,35,35) elseif r.state=='INSTAVEL' then R(4,23,3,54,245,160,50) end
     else
-     T('CAPSULA VAZIA',7,29,12); T('STANDBY',7,46,11); R(8,67,102,1,45,70,85); R(8+(frame*3)%94,66,8,2,rr,gg,bb); R(131,61,19,6,45,85,105)
+     T('CAPSULA VAZIA',7,29,16); T('STANDBY',7,46,13); R(8,67,102,1,45,70,85); R(8+(frame*3)%94,66,8,2,rr,gg,bb); R(131,61,19,6,45,85,105)
     end
     R(0,79,164,2,rr,gg,bb)
    end); for y,row in ipairs(rows) do local key=row[1]..row[2]; if cache.rows[y]~=key then a.setCursorPos(1,y); a.blit(row[1],row[2],string.rep(colors.toBlit(bg),w)); cache.rows[y]=key end end; a.flush()
