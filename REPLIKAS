@@ -392,20 +392,40 @@ local function setupAssistant()
       end
      end
      assert(tg,'GPU indisponivel')
-     tg.clear(tid,15,45,85); tg.drawText(tid,'IDENTIFICAR',4,8,255,255,255,'DejaVu Sans',14,'bold')
-     tg.drawText(tid,string.format('%02d',i),12,30,255,255,255,'DejaVu Sans',30,'bold'); tg.updateDisplay(tid)
-     if menu('POSICAO '..i..' / LOCALIZE A TELA',{'Localizei - liberar toque','Cancelar'})~=1 then return end
+     local located=false
+     header('POSICAO '..i..' / LOCALIZE A TELA')
+     print('Monitor piscando em azul.')
+     print('ENTER libera toque | BACKSPACE cancela')
+     local bright=true
+     local function paint()
+      tg.clear(tid,bright and 20 or 2,bright and 100 or 8,bright and 220 or 18)
+      tg.drawText(tid,'IDENTIFICAR',4,8,255,255,255,'DejaVu Sans',14,'bold')
+      tg.drawText(tid,string.format('%02d',i),12,30,255,255,255,'DejaVu Sans',30,'bold'); tg.updateDisplay(tid)
+     end
+     paint()
+     local timer=os.startTimer(0.45)
+     while true do
+      local e,v=os.pullEvent()
+      if e=='key' and v==keys.enter then located=true; break end
+      if e=='key' and (v==keys.backspace or v==keys.escape) then break end
+      if e=='timer' and v==timer then bright=not bright; paint(); timer=os.startTimer(0.45) end
+     end
+     os.cancelTimer(timer)
+     if not located then return end
      tg.removeDisplay(tid); tg,tid=nil,nil
     end
     header('TOQUE NO MONITOR DA POSICAO '..i)
     print('DirectGPU dos minis desligado.')
     print('Toque na tela localizada. BACKSPACE cancela.')
     local n
+    local bright=true; local timer=old and os.startTimer(0.45)
     while true do
      local e,v=os.pullEvent()
      if e=='key' and (v==keys.backspace or v==keys.escape) then return end
+     if old and e=='timer' and v==timer then bright=not bright; native(old,bright and colors.blue or colors.black,'TOQUE AQUI'); timer=os.startTimer(0.45) end
      if e=='monitor_touch' and v~=MAIN and peripheral.hasType(v,'monitor') and (not old or old==v) then n=v; break end
     end
+    if timer then os.cancelTimer(timer) end
     native(n,colors.green,'OK')
     local opts={}
     for j=1,22 do opts[j]=string.format('CAPSULA %02d',j); for _,r in ipairs(db) do if tonumber(r.capsule)==j then opts[j]=opts[j]..' / '..r.name end end end
