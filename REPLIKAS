@@ -80,7 +80,7 @@ local G=(function()
   q.flush=function() if native then return end; local changed={}; for j,row in ipairs(rows) do local key=table.concat(row); if prev[j]~=key then changed[#changed+1]=j; m.setCursorPos(1,j); m.blit(table.unpack(row)); prev[j]=key end end; if id and not native and #changed>0 then local ok,e=pcall(renderGPU,changed); if not ok then gpuLog(n,'fallback',e); prev={} end end end
   active[n]=q; return q
  end
- return {wrap=wrap,setup=setup,bind=bind,sideFor=sideFor,cfg=cfg,flush=function(n) if active[n] then active[n].flush() end end,forget=function(n) active[n]=nil end}
+ return {wrap=wrap,setup=setup,bind=bind,sideFor=sideFor,cfg=cfg,save=save,flush=function(n) if active[n] then active[n].flush() end end,forget=function(n) active[n]=nil end}
 end)()
 if ({...})[1]=='gpu-diagnostico' then
  for n,c in pairs(G.cfg) do
@@ -479,7 +479,7 @@ local function setupAssistant()
 end
 
 local function directTouchAssistant()
- local displays={}; local assigned={}; local used={}; local selected=nil
+ local displays={}; local assigned={}; local used={}; local selected=nil; local nativeByCap={}
  local function paint(d)
   local g,id,w,h=d.g,d.id,d.w,d.h
   local function label(t,x,y,size) g.drawText(id,t,math.floor(x),math.floor(y),255,255,255,'DejaVu Sans',math.max(8,math.floor(size)),'bold') end
@@ -501,23 +501,32 @@ local function directTouchAssistant()
  end
  setupPaused=true; touchPick=true
  local ok,err=pcall(function()
+  for n,cap in pairs(links) do
+   cap=tonumber(cap)
+   if n~=MAIN and peripheral.hasType(n,'monitor') and cap and cap>=1 and cap<=22 and cap%1==0 then
+    assert(not nativeByCap[cap],'Vinculo cabeado duplicado CAP '..cap)
+    nativeByCap[cap]=n
+   end
+  end
+  for cap=1,22 do assert(nativeByCap[cap],'Vinculo cabeado ausente CAP '..cap) end
   for n,v in pairs(G.cfg) do
-   if n~=MAIN and peripheral.hasType(n,'monitor') then
+   if n~=MAIN then
     local g=peripheral.wrap(v.side)
     if g then
      for _,id in ipairs(g.listDisplays()) do
       local i=g.getDisplayInfo(id)
       if gpuMatches(i,v) and i.width==1 and i.height==1 then
-       displays[#displays+1]={name=n,side=v.side,g=g,id=id,w=i.pixelWidth,h=i.pixelHeight}; break
+       displays[#displays+1]={name=n,coords=v,side=v.side,g=g,id=id,w=i.pixelWidth,h=i.pixelHeight}; break
       end
      end
     end
    end
   end
   assert(#displays==22,'Necessarios 22 displays ativos; encontrados '..#displays)
+  local positions={}; for _,d in ipairs(displays) do local k=table.concat({d.coords[1],d.coords[2],d.coords[3]},':'); assert(not positions[k],'Posicao duplicada '..k); positions[k]=true end
   for _,d in ipairs(displays) do
    for j=1,256 do if not d.g.hasEvents(d.id) then break end; d.g.pollEvent(d.id) end
-   paint(d)
+   paint(d); sleep(.15)
   end
   local count=0
   local function status()
@@ -526,6 +535,7 @@ local function directTouchAssistant()
    print('Digite 01-22 na tela e confirme OK.')
    print('Toque novamente para corrigir.')
    print('ENTER salva quando 22/22.')
+   print('Preserva numeros da rede cabeada.')
    print('BACKSPACE cancela sem salvar.')
   end
   status()
@@ -537,10 +547,21 @@ local function directTouchAssistant()
     os.cancelTimer(timer)
     if k==keys.backspace or k==keys.escape then return end
     if k==keys.enter and count==22 then
-     local backup='replikas_monitors.db.before_touch'
-     if not fs.exists(backup) then fs.copy('replikas_monitors.db',backup) end
-     for n,cap in pairs(assigned) do links[n]=tostring(cap) end
-     saveLinks(); header('22 CAPSULAS SALVAS'); sleep(1); return
+     local nextCfg={}; nextCfg[MAIN]=G.cfg[MAIN]
+     for _,d in ipairs(displays) do
+      local cap=assert(assigned[d.name]); local n=assert(nativeByCap[cap])
+      assert(not nextCfg[n],'Monitor duplicado '..n)
+      nextCfg[n]=d.coords
+     end
+     local backup='replikas_gpu22.cfg.before_touch.'..tostring(os.epoch('utc'))
+     fs.copy('replikas_gpu22.cfg',backup)
+     local f=assert(fs.open('replikas_gpu22.cfg.touch.tmp','w')); f.write(textutils.serialize(nextCfg)); f.close()
+     fs.delete('replikas_gpu22.cfg'); local moved,why=pcall(fs.move,'replikas_gpu22.cfg.touch.tmp','replikas_gpu22.cfg')
+     if not moved then fs.copy(backup,'replikas_gpu22.cfg'); error(why) end
+     for n in pairs(G.cfg) do if n~=MAIN then G.cfg[n]=nil end end
+     for n,v in pairs(nextCfg) do G.cfg[n]=v end
+     for cap=1,22 do local n=nativeByCap[cap]; G.forget(n); miniGPU[n]=nil; miniCache[n]=nil end
+     header('22 CAPSULAS SALVAS'); sleep(1); return
     end
    end
    for _,d in ipairs(displays) do
