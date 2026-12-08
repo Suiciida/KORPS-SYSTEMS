@@ -318,8 +318,16 @@ local function nexus(s,r)
    if full then
     R(0,0,800,400,8,14,20); R(0,0,800,52,15,29,42); R(0,0,800,3,rr,gg,bb); L(14,8,145); T('NEXUS / NX-001',190,12,22,rr,gg,bb); T('LIFE PRESERVATION',190,34,12,170,195,205)
     R(12,62,294,282,16,29,40); R(318,62,470,282,16,29,40)
-    tree(40,76,236,232,rr,gg,bb); T('BIO-SCAN / NX-001',32,315,14,170,195,205)
+    T('NX-001 / BIO-SCAN',24,72,16,190,220,230)
+    R(24,98,270,198,10,21,30)
+    for x=34,284,25 do R(x,106,1,180,24,45,56) end
+    for y=106,286,20 do R(34,y,250,1,24,45,56) end
+    for _,x in ipairs({34,264}) do for _,y in ipairs({106,274}) do R(x,y,20,2,rr,gg,bb); R(x,y,2,12,rr,gg,bb) end end
+    tree(65,112,184,158,rr,gg,bb)
+    T('AMOSTRA BIOLOGICA',36,278,12,170,195,205)
+    T('CRIOESTASE / NX-001',24,310,14,190,220,230)
    end
+   R(24,330,270,5,35,52,65); R(24+math.floor(os.epoch('utc')/45)%230,330,40,5,rr,gg,bb)
    R(318,62,470,282,16,29,40); T(string.format('TEMPERATURA  %.1f C',v[1]),332,72,22,rr,gg,bb)
    local labels={'INTEGRIDADE BIOLOGICA','ESTABILIDADE','FLUIDO CRIOGENICO','RAIZES','ATIVIDADE CELULAR'}
    for i,label in ipairs(labels) do local y=109+(i-1)*44; T(label,332,y,14,190,220,230); T(v[i+1]..'%',710,y,14,rr,gg,bb); R(332,y+19,440,8,35,52,65); if v[i+1]>0 then R(332,y+19,440*v[i+1]/100,8,rr,gg,bb) end end
@@ -452,8 +460,8 @@ local function dashboard(s,r)
     card(16,76,768,58); accent(statusName(),30,84,23); label(string.format('TEMP %.1f C / INTEGRIDADE %d%%',v[1],v[2]),30,111,17)
     for i,p in ipairs(pages) do local x=16+((i-1)%3)*260; local y=145+math.floor((i-1)/3)*52; card(x,y,248,44); label(p,x+14,y+10,23) end
     card(16,249,378,43); label('LEGACY ACCESS',30,259,22); card(406,249,378,43); label('REPLIKAS / '..(tick-lastReply<30 and 'ONLINE' or 'OFFLINE'),420,259,19)
-    card(16,303,768,65); accent('REGISTROS OPERACIONAIS',30,309,16)
-    for i=1,2 do if db.logs[i] then label(db.logs[i],30,326+(i-1)*17,15) end end
+    card(16,303,768,65); accent('NEXUS PRESERVATION INITIATIVE',30,309,18)
+    label('PRESERVAR / PROTEGER / SOBREVIVER',30,337,16)
    elseif aegis then
     local labels={'INTEGRIDADE BIOLOGICA','RAIZES','ESTABILIDADE'}; local vals={v[2],v[5],v[3]}
     for i,l in ipairs(labels) do local y=78+(i-1)*91; card(16,y,768,80); label(l,32,y+10,23); accent(vals[i]..'%',650,y+9,27); R(32,y+46,736,13,35,52,65); if vals[i]>0 then R(32,y+46,736*vals[i]/100,13,ar,ag,ab) end end
@@ -513,8 +521,7 @@ local function terminal(s,r)
    for i,p in ipairs(pages) do button(s,2+((i-1)%3)*(cw+2),8+math.floor((i-1)/3)*2,cw,p,p) end
    button(s,2,12,w-2,'LEGACY ACCESS / PASS-KEY','PASSKEY')
    button(s,2,14,w-2,'REPLIKAS / '..(tick-lastReply<30 and 'ONLINE' or 'OFFLINE'),'REPLIKAS')
-   if h>=25 then put(s,2,16,'REGISTROS OPERACIONAIS',C.cyan) end
-   for i=1,math.min(5,h-20,#db.logs) do put(s,2,16+i,db.logs[i],C.lightGray) end
+   if h>=25 then put(s,2,16,'NEXUS PRESERVATION INITIATIVE',C.cyan); put(s,2,17,'PRESERVAR / PROTEGER / SOBREVIVER',C.lightGray) end
    center(s,h-5,({'|','/','-','\\'})[tick%4+1]..' LINK ATIVO',C.lightGray)
    center(s,h-4,db.failure and 'A HUMANIDADE ESTA AMEACADA.' or 'A HUMANIDADE SOB NOSSA PROTECAO.',C.cyan)
    return
@@ -544,7 +551,7 @@ local function terminal(s,r)
  end
  local lines={}
  if s.page=='AEGIS' then lines={'DIRETRIZ PRIMARIA','Proteger a NEXUS.','Preservar a humanidade.','','Diretriz: preservacao integral.','Prioridade: NX-001.','Estado NEXUS: '..statusName()}
- elseif s.page=='ARQUIVOS' then lines={'ARQUIVO NX-001','A NEXUS e o centro de tudo.','A KORPS existe para protege-la.','A arvore representa a salvacao','do mundo e da humanidade.','','REGISTROS DO SISTEMA'}; for _,l in ipairs(db.logs) do lines[#lines+1]=l end
+ elseif s.page=='ARQUIVOS' then lines={'ARQUIVO NX-001','A NEXUS e o centro de tudo.','A KORPS existe para protege-la.','A arvore representa a salvacao','do mundo e da humanidade.'}
  elseif s.page=='PESSOAL' then lines={'CADASTRO DE MEMBROS','Nenhum registro cadastrado.','Nenhum registro adicional disponivel.'}
  elseif s.page=='PESQUISAS' then lines={'PROJETO NX-001','Preservacao criogenica da NEXUS.','Monitoramento criogenico.','Controle criogenico central.'}
  elseif s.page=='SISTEMA' then
