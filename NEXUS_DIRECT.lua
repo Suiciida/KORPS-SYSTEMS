@@ -146,7 +146,7 @@ local G=(function()
    for _,j in ipairs(changed) do local row=rows[j]; local yy=math.floor((j-1)*ch); local hh=math.floor(j*ch)-yy; local k=1
     while k<=w do local c=row[3]:sub(k,k); local z=k; while z<w and row[3]:sub(z+1,z+1)==c do z=z+1 end; local xx=math.floor((k-1)*cw); gpu.fillRect(id,xx,yy,math.floor(z*cw)-xx,hh,rgb(c)); k=z+1 end
     k=1; while k<=w do local c=row[2]:sub(k,k); local z=k; while z<w and row[2]:sub(z+1,z+1)==c do z=z+1 end; local t=row[1]:sub(k,z); local lead=t:match('^%s*'); local txt=t:sub(#lead+1):gsub('%s+$',''); if #txt>0 then local r,g,b=rgb(c); bitmap(txt,math.floor((k-1+#lead)*cw),yy,size,r,g,b,math.floor((z-k+1-#lead)*cw)) end; k=z+1 end
-    if j==1 and row[1]:find('K O R P S',1,true) then local lw=math.min(math.floor(cw*11),math.floor(hh*760/193)); local lh=math.floor(lw*193/763*ph/pw*(info.width/info.height)); if lh>0 then gpu.loadPNGRegionBytes(id,logoBoot,0,yy,lw,lh) end end
+    if false and j==1 and row[1]:find('K O R P S',1,true) then local lw=math.min(math.floor(cw*11),math.floor(hh*760/193)); local lh=math.floor(lw*193/763*ph/pw*(info.width/info.height)); if lh>0 then gpu.loadPNGRegionBytes(id,logoBoot,0,yy,lw,lh) end end
    end
    gpu.updateDisplay(id)
   end
@@ -393,8 +393,55 @@ local function legacy(s)
  center(s,h-5,'ACESSO AUTORIZADO // ANDAR INFERIOR',C.lime)
  tile(3,h-2,w-4,2,'< SAIR / BLOQUEAR ACESSO','PK_BACK',C.lightGray,C.gray)
 end
+local function dashboard(s,r)
+ if not s.m.native then return false end
+ local v=values(); local alert=db.failure or (r=='TERMINAL 03' and db.intrusion)
+ local ar,ag,ab=95,190,215; if alert then ar,ag,ab=245,75,75 end
+ local main=r=='TERMINAL 02'; local aegis=r=='TERMINAL 01'
+ local signature=textutils.serialize({r,alert,statusName(),v[2],v[3],v[5],math.floor(v[1]*10),tick-lastReply<30,db.logs[1],db.intrusion,screens.NEXUS~=nil,screens['TERMINAL 01']~=nil,screens['TERMINAL 02']~=nil,screens['TERMINAL 03']~=nil})
+ local full=s.dashboardSignature~=signature
+ local w,h=s.m.getSize()
+ s.buttons={}
+ local function hit(x,y,bw,bh,action)
+  for j=1,h do if (j-.5)*400/h>=y and (j-.5)*400/h<y+bh then
+   local first=math.max(1,math.ceil(x*w/800+.5)); local last=math.min(w,math.ceil((x+bw)*w/800+.5)-1)
+   if last>=first then s.buttons[#s.buttons+1]={x=first,y=j,w=last-first+1,action=action} end
+  end end
+ end
+ local ok=s.m.native(function(R,T,L)
+  local function label(t,x,y,z) T(t,x,y,z,185,215,230) end
+  local function accent(t,x,y,z) T(t,x,y,z,ar,ag,ab) end
+  local function card(x,y,bw,bh) R(x,y,bw,bh,15,29,42); R(x,y,3,bh,ar,ag,ab) end
+  if full then
+   R(0,0,800,400,8,14,20); R(0,0,800,65,15,29,42); R(0,0,800,3,ar,ag,ab); L(18,10,215)
+   accent(main and 'CENTRAL COMMAND' or aegis and 'AEGIS / NX-001' or 'NETWORK / SECURITY',265,12,27)
+   label(r,265,42,16)
+   if main then
+    card(16,76,768,58); accent(statusName(),30,84,23); label(string.format('TEMP %.1f C / INTEGRIDADE %d%%',v[1],v[2]),30,111,17)
+    for i,p in ipairs(pages) do local x=16+((i-1)%3)*260; local y=145+math.floor((i-1)/3)*52; card(x,y,248,44); label(p,x+14,y+10,23) end
+    card(16,249,378,43); label('LEGACY ACCESS',30,259,22); card(406,249,378,43); label('REPLIKAS / '..(tick-lastReply<30 and 'ONLINE' or 'OFFLINE'),420,259,19)
+    card(16,303,768,65); accent('REGISTROS OPERACIONAIS',30,309,16)
+    for i=1,2 do if db.logs[i] then label(db.logs[i],30,326+(i-1)*17,15) end end
+   elseif aegis then
+    local labels={'INTEGRIDADE BIOLOGICA','RAIZES','ESTABILIDADE'}; local vals={v[2],v[5],v[3]}
+    for i,l in ipairs(labels) do local y=78+(i-1)*91; card(16,y,768,80); label(l,32,y+10,23); accent(vals[i]..'%',650,y+9,27); R(32,y+46,736,13,35,52,65); if vals[i]>0 then R(32,y+46,736*vals[i]/100,13,ar,ag,ab) end end
+    accent(alert and 'PRESERVACAO EM RISCO' or 'PRESERVACAO ATIVA',30,354,23)
+   else
+    for i,role in ipairs(roles) do local y=78+(i-1)*65; card(16,y,768,55); label(role,36,y+15,24); local online=screens[role]~=nil; T(online and 'ONLINE' or 'OFFLINE',600,y+15,24,online and 100 or 245,online and 224 or 75,online and 172 or 75) end
+    accent(alert and 'ALERTA CRIOGENICO' or 'REDE OPERACIONAL',30,354,23)
+   end
+  end
+  R(16,384,768,5,35,52,65); R(16+math.floor(os.epoch('utc')/25)%700,384,68,5,ar,ag,ab)
+ end,not full)
+ if ok then s.dashboardSignature=signature; if main then
+  for i,p in ipairs(pages) do hit(16+((i-1)%3)*260,145+math.floor((i-1)/3)*52,248,44,p) end
+  hit(16,249,378,43,'PASSKEY'); hit(406,249,378,43,'REPLIKAS')
+ end else s.dashboardSignature=nil end
+ return ok
+end
 local function auxiliary(s,r)
- if r=='TERMINAL 03' and db.intrusion then intrusion(s); return end
+ if r=='TERMINAL 03' and db.intrusion then s.dashboardSignature=nil; intrusion(s); return end
+ if dashboard(s,r) then return end
  local w,h=base(s,r,r=='TERMINAL 01' and 'AEGIS / PRESERVACAO' or 'NETWORK / SEGURANCA')
  local v=values()
  if r=='TERMINAL 01' then
@@ -419,6 +466,8 @@ local function auxiliary(s,r)
 end
 local function terminal(s,r)
  if r~='TERMINAL 02' then auxiliary(s,r); return end
+ if s.page=='HOME' and dashboard(s,r) then return end
+ s.dashboardSignature=nil
  if r=='TERMINAL 02' and s.page=='LEGACY' then legacy(s); return end
  if s.page=='NEXUS' then nexus(s,r); button(s,1,4,10,'< VOLTAR','HOME'); return end
  local main=r=='TERMINAL 02'
