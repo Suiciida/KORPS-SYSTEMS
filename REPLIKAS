@@ -316,15 +316,22 @@ local function draw()
  m.native(function(pw,ph,rect,txt,mark,emblem)
   local sx,sy=pw/820,ph/243
   local function R(x,y,w,h,a,b,c) rect(x*sx,y*sy,w*sx,h*sy,a,b,c) end
-  local function T(t,x,y,z,a,b,c) txt(tostring(t),x*sx,y*sy,z*sy,a or 210,b or 232,c or 245,true) end
-  R(0,0,820,38,12,24,36); mark(10*sx,5*sy,165*sx); T('DOSSIER / PRESERVACAO',185,5,17); T('CAP '..r.capsule..'  /  ID '..r.id,185,23,10)
-  R(12,45,390,112,17,30,43); R(410,45,398,112,17,30,43)
-  T(r.name,22,50,22); T('MODELO: '..r.model,22,78,12); T('GERACAO: '..r.generation,22,94,12); T('FUNCAO: '..r.role,22,110,12); T('IMPLANTES: '..tostring(r.implants or '-'):sub(1,45),22,128,11)
-  local cat=categories[r.category]; if cat then T(cat.name,620,23,12,table.unpack(cat.rgb)); emblem(r.category,770*sx,5*sy,28*sx,28*sy) end
-  T(r.state,422,50,15,110,220,200); T(r.temp..' C',422,72,20); T(r.bpm..' BPM',600,72,20)
-  for j,v in ipairs({{'INTEGRIDADE',r.integrity},{'ESTABILIDADE',r.stability}}) do local y=100+(j-1)*25; T(v[1]..' '..v[2]..'%',422,y,11); R(560,y+3,230,5,40,58,70); R(560,y+3,230*math.max(0,math.min(100,v[2]))/100,5,80,190,175) end
-  R(12,164,796,48,17,30,43); T('OBSERVACOES / '..tostring(r.notes or ''):sub(1,100),22,170,12); T('HISTORICO / '..tostring(r.history or '-'):sub(1,100),22,188,11)
-  local fy=(H-4)*243/H; R(8,fy-2,108,15,25,45,55); T('< PAINEL',12,fy,11)
+  local function T(t,x,y,z,w,h,a,b,c) txt(tostring(t),x*sx,y*sy,z*sy,a or 210,b or 232,c or 245,true,w*sx,h*sy) end
+  R(0,0,820,38,12,24,36); mark(10*sx,5*sy,165*sx)
+  T('DOSSIER / PRESERVACAO',195,5,15,405,16); T('CAP '..r.capsule..' / ID '..r.id,195,23,10,405,12)
+  local cat=categories[r.category]; if cat then T(cat.name,610,23,10,150,12,table.unpack(cat.rgb)); emblem(r.category,770*sx,5*sy,28*sx,28*sy) end
+  R(12,45,796,23,22,39,51); T(r.name,22,49,17,776,17)
+  R(12,72,390,85,17,30,43); R(410,72,398,85,17,30,43)
+  T('MODELO: '..r.model,22,77,12,370,14); T('GERACAO: '..r.generation,22,94,12,370,14); T('FUNCAO: '..r.role,22,111,12,370,14); T('IMPLANTES: '..tostring(r.implants or '-'),22,128,11,370,20)
+  T(r.state,422,76,12,374,13,110,220,200)
+  T(r.temp..' C',422,91,15,175,15); T(r.bpm..' BPM',610,91,15,186,15)
+  for j,v in ipairs({{'INTEGRIDADE',r.integrity},{'ESTABILIDADE',r.stability}}) do
+   local y=109+(j-1)*23; local value=math.max(0,math.min(100,tonumber(v[2]) or 0))
+   T(v[1],422,y,10,280,11); T(value..'%',720,y,10,76,11)
+   R(422,y+13,374,4,40,58,70); R(422,y+13,374*value/100,4,80,190,175)
+  end
+  R(12,164,796,48,17,30,43); T('OBSERVACOES / '..tostring(r.notes or ''),22,170,12,776,15); T('HISTORICO / '..tostring(r.history or '-'),22,188,11,776,15)
+  local fy=(H-4)*243/H; R(8,fy-2,108,15,25,45,55); T('PAINEL',12,fy,11,100,12)
  end)
  else m.resetNative() end
  m.flush()
