@@ -24,6 +24,7 @@ local categories={
 }
 local glyphs={}
 do local i=32; for s in ('000000000000000000000000000000000000000,00000c00c00c00c00c00c00000c00c000000000,000016016016000000000000000000000000000,0000900d01fe0480481fe06c02c024000000000,00001007c01601e07e07c0f807007e010010000,00010e19b0db05b36e1a01b0198308000000000,00007800c00c01c33e1f61e61e63fc000000000,000006006006000000000000000000000000000,00c00c00e00600600600600600e00c00c000000,00600c00c00c00c01c00c00c00c00c006000000,00000802f01e01e02f008000000000000000000,0000000000300300301fe030030030000000000,000000000000000000000000006006006002000,00000000000000000000e00e000000000000000,000000000000000000000000006006000000000,00000800800c004004006002002003003000000,00003c0660e60e60e60e60e606e03c000000000,00003e0380380380380380380380fe000000000,00003c07206006007003801c00e07e000000000,00003c07206007003c06006006203e000000000,00007007807c07c0760730ff070070000000000,00007e00600603e0600e00e006003e000000000,00007800c00607e06e0e60e606e03c000000000,00007e06007007003803801801c00c000000000,00003c06606606603c0660e606607c000000000,00003c0660660e60e60fc06007003e000000000,00000000000e00e00000000000e00e000000000,00000000000e00e00000000000e00e006002000,0000000001801f003c00e03c1f0180000000000,0000000000000001fe0001fe000000000000000,00000000000603e0f01c00f003e006000000000,00001e03003803801c00c00000c00c000000000,0001f030c2041f219219a3923f200410c1f0000,00003807807c06c0ec0ce0fe1c7187000000000,00007e0e60c60e607e0c60c60c607e000000000,0000f808c00600600600600608c0f8000000000,00007e0c61c61861861861c60c607e000000000,00007e00600600607e00600600607e000000000,00007e00600600607e006006006006000000000,0001f818c0060061e618618618c1f8000000000,0001861861861861fe186186186186000000000,000006006006006006006006006006000000000,000006006006006006006006006006006003000,0001c60e607e03e01e03e0760e61c6000000000,00000600600600600600600600607e000000000,00030e39e39e3fe2f6276266206206000000000,00018e19e19e1be1b61e61e61c61c6000000000,0000f81ce1863863863861861ce0f8000000000,00007e0e60c60c60e607e006006006000000000,0000f81ce1863863863861861ce0f80c01c0000,00007e0e60e60e607e0e60e60c61c6000000000,00007c04600601e07e0f80e00e207e000000000,0000ff018018018018018018018018000000000,0001c61c61c61c61c61c61ce0ce07c000000000,0001871c70c60ce0ec06c07c078038000000000,0000e70e60e61a61be3bc33c31c31c000000000,0001c60ee07c07803807c06c0ce1c7000000000,0001c70e606e07c038038038038038000000000,0000fe0e007007803801c01e00e0ff000000000'):gmatch('[^,]+') do local a={}; for j=1,39,3 do a[#a+1]=tonumber(s:sub(j,j+2),16) end; glyphs[i]=a; i=i+1 end end
+local font5={['A']={14,17,17,31,17,17,17},['B']={30,17,17,30,17,17,30},['C']={14,17,16,16,16,17,14},['D']={30,17,17,17,17,17,30},['E']={31,16,16,30,16,16,31},['F']={31,16,16,30,16,16,16},['G']={14,17,16,23,17,17,15},['H']={17,17,17,31,17,17,17},['I']={14,4,4,4,4,4,14},['J']={7,2,2,2,18,18,12},['K']={17,18,20,24,20,18,17},['L']={16,16,16,16,16,16,31},['M']={17,27,21,21,17,17,17},['N']={17,25,21,19,17,17,17},['O']={14,17,17,17,17,17,14},['P']={30,17,17,30,16,16,16},['Q']={14,17,17,17,21,18,13},['R']={30,17,17,30,20,18,17},['S']={15,16,16,14,1,1,30},['T']={31,4,4,4,4,4,4},['U']={17,17,17,17,17,17,14},['V']={17,17,17,17,17,10,4},['W']={17,17,17,21,21,27,17},['X']={17,17,10,4,10,17,17},['Y']={17,17,10,4,4,4,4},['Z']={31,1,2,4,8,16,31},['0']={14,17,19,21,25,17,14},['1']={4,12,4,4,4,4,14},['2']={14,17,1,2,4,8,31},['3']={30,1,1,14,1,1,30},['4']={2,6,10,18,31,2,2},['5']={31,16,16,30,1,1,30},['6']={14,16,16,30,17,17,14},['7']={31,1,2,4,8,8,8},['8']={14,17,17,14,17,17,14},['9']={14,17,17,15,1,1,14},['?']={14,17,1,2,4,0,4},['-']={0,0,0,31,0,0,0},['.']={0,0,0,0,0,6,6},['/']={1,1,2,4,8,16,16},[':']={0,4,4,0,4,4,0}}
 local G=(function()
  local path='replikas_gpu22.cfg'; local cfg={}; local active={}
  if fs.exists(path) then local f=fs.open(path,'r'); cfg=textutils.unserialize(f.readAll()) or {}; f.close() end
@@ -81,55 +82,30 @@ local G=(function()
     local pw,ph=info.pixelWidth,info.pixelHeight
     local function rect(x,y,w,h,r,g,b) gpu.fillRect(id,math.floor(x),math.floor(y),math.max(1,math.floor(w)),math.max(1,math.floor(h)),r,g,b) end
     local function txt(t,x,y,size,r,g,b,bold,maxw,maxh)
-     -- Area coverage resampling preserves thin strokes even below one source pixel.
      local s=tostring(t):upper()
+     local aw=math.floor(math.min(pw-x-1,maxw or pw-x-1))
+     local ah=math.floor(math.min(ph-y-1,maxh or ph-y-1))
+     if aw<3 or ah<7 or #s==0 then return end
      local stretch=pw/ph/(n=='back' and 5/3 or 1)
-     local chars,units={},0
-     for j=1,#s do
-      local code=s:byte(j); local rows=glyphs[code] or glyphs[63]
-      local lo,hi=10,-1
-      for yy=1,13 do for k=0,9 do if bit32.band(rows[yy] or 0,2^k)~=0 then lo=math.min(lo,k); hi=math.max(hi,k) end end end
-      if hi<lo then lo=0; hi=3 end
-      chars[#chars+1]={rows=rows,lo=lo,width=hi-lo+1,offset=units}; units=units+hi-lo+2
-     end
-     local available=math.floor(math.min(pw-x-1,maxw or pw-x-1))
-     local height=math.floor(math.min(ph-y-1,maxh or ph-y-1))
-     if units==0 or available<1 or height<1 then return end
-     local scale=math.min(math.max(.65,size/13*.78),available/(units*stretch),height/13)
-     local dx,dy=scale*stretch,scale
-     if dx<=0 or dy<=0 then return end
+     local sy=math.max(1,math.floor(math.min(ah/7,size/9)))
+     local sx=math.max(1,math.floor(sy*stretch+.5))
+     while sy>1 and #s*6*sx>aw do sy=sy-1; sx=math.max(1,math.floor(sy*stretch+.5)) end
+     local count=math.floor((aw+sx)/(6*sx))
+     if count<1 then return end
+     if #s>count then s=count>1 and s:sub(1,count-1)..'.' or s:sub(1,1) end
      local ox,oy=math.floor(x),math.floor(y)
-     local coverage={}
-     for _,ch in ipairs(chars) do
-      for yy=1,13 do
-       local mask=ch.rows[yy] or 0
-       for k=0,ch.width-1 do
-        if bit32.band(mask,2^(k+ch.lo))~=0 then
-         local x1=(ch.offset+k)*dx; local x2=x1+dx
-         local y1=(yy-1)*dy; local y2=y1+dy
-         for py=math.floor(y1),math.ceil(y2)-1 do
-          if py>=0 and py<height then
-           local row=coverage[py] or {}; coverage[py]=row
-           for px=math.floor(x1),math.ceil(x2)-1 do
-            if px>=0 and px<available then
-             local area=math.max(0,math.min(px+1,x2)-math.max(px,x1))*math.max(0,math.min(py+1,y2)-math.max(py,y1))
-             row[px]=(row[px] or 0)+area
-            end
-           end
-          end
-         end
+     for j=1,#s do
+      local ch=s:sub(j,j); local rows=font5[ch] or font5['?']
+      if ch~=' ' then
+       for yy=1,7 do
+        local mask=rows[yy]; local k=0
+        while k<5 do
+         if bit32.band(mask,2^(4-k))~=0 then
+          local start=k; repeat k=k+1 until k>=5 or bit32.band(mask,2^(4-k))==0
+          rect(ox+((j-1)*6+start)*sx,oy+(yy-1)*sy,(k-start)*sx,sy,r or 225,g or 239,b or 245)
+         else k=k+1 end
         end
        end
-      end
-     end
-     local threshold=math.min(.32,dx*dy*.42)
-     for py,row in pairs(coverage) do
-      local px=0; local limit=math.min(available,math.ceil(units*dx))
-      while px<limit do
-       if (row[px] or 0)>=threshold then
-        local start=px; repeat px=px+1 until px>=limit or (row[px] or 0)<threshold
-        rect(ox+start,oy+py,px-start,1,r or 225,g or 239,b or 245)
-       else px=px+1 end
       end
      end
     end
@@ -848,9 +824,9 @@ local function drawMinis(live)
     if flash[n] and flash[n]>os.epoch('utc') then T(n,5,30,13); return end
     R(4,23,156,54,16,29,40); R(112,25,46,34,15,29,42); R(4,60,156,17,9,19,29); R(4,59,156,1,40,65,80)
     if r then
-     T(r.name,7,25,16,102,13); T(r.state,7,39,12,102,10); T(r.temp..' C',7,49,12,49,10); T(r.bpm..' BPM',59,49,12,49,10)
+     T(r.name,7,25,12,148,13); T(r.state,7,39,10,108,10); T(r.temp..' C',7,49,10,55,10); T(r.bpm..' BPM',65,49,10,48,10)
      local wave={0,0,2,0,-4,7,-4,0}; for j=0,36 do local d=r.bpm>0 and wave[(j-frame)%8+1] or 0; R(7+j*4,69-d,4,1,rr,gg,bb) end
-     if cat then emblem(r.category,114*sx,26*sy,42*sx,31*sy) else R(138,33,6,7,rr,gg,bb); R(135,42,12,13,rr,gg,bb); R(136,56,4,10,rr,gg,bb); R(142,56,4,10,rr,gg,bb) end
+     if cat then emblem(r.category,118*sx,38*sy,38*sx,20*sy) else R(138,33,6,7,rr,gg,bb); R(135,42,12,13,rr,gg,bb); R(136,56,4,10,rr,gg,bb); R(142,56,4,10,rr,gg,bb) end
      if r.state=='CRITICA' then R(4,23,3,54,255,35,35) elseif r.state=='INSTAVEL' then R(4,23,3,54,245,160,50) end
     else
      T('CAPSULA VAZIA',7,29,16,148,15); T('STANDBY',7,46,13,148,12); R(8,67,102,1,45,70,85); R(8+(frame*3)%94,66,8,2,rr,gg,bb); R(131,61,19,6,45,85,105)
