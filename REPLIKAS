@@ -378,29 +378,31 @@ local function setupAssistant()
       end
      end
      assert(g,'Sem slot GPU livre para identificar')
-     g.clear(id,8,14,20); g.drawText(id,'TOQUE AQUI',4,8,185,230,245,'DejaVu Sans',14,'bold')
+     g.clear(id,8,14,20); g.drawText(id,'IDENTIFICAR',4,8,185,230,245,'DejaVu Sans',14,'bold')
      g.drawText(id,string.format('%02d',i),12,30,185,230,245,'DejaVu Sans',30,'bold'); g.updateDisplay(id)
     end
-    header(string.format('ASSISTENTE / POSICAO %02d DE 22',i))
-    print('Toque no monitor destacado na sala.')
-    print('BACKSPACE cancela; progresso salvo.')
-    touchPick=true
-    local n
-    while true do
-     local e,a=os.pullEvent()
-     if e=='key' and (a==keys.backspace or a==keys.escape) then break end
-     if e=='monitor_touch' and a~=MAIN and peripheral.hasType(a,'monitor') then n=a; break end
-    end
-    touchPick=false
-    if temporary then g.removeDisplay(id); temporary=false end
-    if old then flash[old]=nil end
-    if not n then return end
-    assert(not old or old==n,'Monitor tocado difere do vinculo existente')
     local opts={}
     for j=1,22 do opts[j]=string.format('CAPSULA %02d',j); for _,r in ipairs(db) do if tonumber(r.capsule)==j then opts[j]=opts[j]..' / '..r.name end end end
     opts[23]='Cancelar'
-    local cap=menu('QUAL CAPSULA VOCE TOCOU?',opts)
+    local cap=menu(string.format('POSICAO %02d: QUAL CAPSULA?',i),opts)
+    if temporary then g.removeDisplay(id); temporary=false end
+    if old then flash[old]=nil end
     if not cap or cap>22 then return end
+    local n=old
+    if not n then
+     local names=miniNames(); local choices={}
+     for j,name in ipairs(names) do choices[j]=name..' / CAP '..tostring(links[name] or '--') end
+     choices[#choices+1]='Cancelar'
+     while true do
+      local j=menu('SELECIONE MONITOR CABEADO',choices)
+      local candidate=names[j or 0]
+      if not candidate then return end
+      flash[candidate]=os.epoch('utc')+600000
+      local confirm=menu('MONITOR PISCANDO E O CORRETO?',{'Nao, escolher outro','Sim, confirmar','Cancelar'})
+      flash[candidate]=nil
+      if confirm==2 then n=candidate; break elseif confirm~=1 then return end
+     end
+    end
     for _,v in pairs(done) do if v~=n and tonumber(links[v])==cap then error('Capsula ja confirmada') end end
     for name,v in pairs(G.cfg) do if name~=n and name~=MAIN and tonumber(links[name])==cap then error('Capsula possui outro display vinculado; revise em Gerenciar monitores') end end
     if menu('CONFIRMAR CAP '..cap,{'Cancelar','Confirmar e continuar'})~=2 then return end
