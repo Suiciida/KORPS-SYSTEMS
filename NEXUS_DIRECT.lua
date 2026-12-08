@@ -41,6 +41,16 @@ local G=(function()
   local id=gpu.createDisplayWithResolution(table.unpack(c)); return id,gpu.getDisplayInfo(id)
  end
  local function setup(a)
+  if a[1]=='gpu-teste' then
+   for _,n in ipairs({'left','monitor_7','monitor_6','monitor_8'}) do
+    local id,i=getId(n); assert(id and i,'Sem display: '..n)
+    gpu.clear(id,12,32,48)
+    gpu.fillRect(id,0,0,i.pixelWidth,math.floor(i.pixelHeight/5),0,180,220)
+    gpu.drawText(id,'DIRECTGPU / '..n,20,math.floor(i.pixelHeight/3),255,255,255,'DejaVu Sans',math.floor(i.pixelHeight/8),'bold')
+    gpu.updateDisplay(id); print(n..' / '..id..' OK')
+   end
+   return true
+  end
   if a[1]=='gpu-diagnostico' then
    print('GPU: '..tostring(gpu~=nil))
    for _,n in ipairs({'left','monitor_7','monitor_6','monitor_8'}) do
@@ -48,6 +58,7 @@ local G=(function()
     print(n..': '..tostring(ok and id or id))
     if i then print(i.pixelWidth..'x'..i.pixelHeight) end
    end
+   if fs.exists('nexus_render.db') then local f=fs.open('nexus_render.db','r'); print(f.readAll()); f.close() end
    if fs.exists('nexus_gpu.log') then local f=fs.open('nexus_gpu.log','r'); print(f.readAll()); f.close() else print('Sem erros registrados') end
    return true
   end
@@ -110,6 +121,7 @@ local G=(function()
    gpu.updateDisplay(id); save(); print('GPU vinculada: '..n..' / '..id); return true
   elseif a[1]=='gpu-off' then local n=a[2]; if cfg[n] and gpu then local c=cfg[n]; for _,id in ipairs(gpu.listDisplays()) do local i=gpu.getDisplayInfo(id); if i.x==c[1] and i.y==c[2] and i.z==c[3] and i.facing==c[4] then gpu.removeDisplay(id) end end end; cfg[n]=nil; save(); return true end
  end
+ local renderStatus={}
  local function wrap(n)
   local m=peripheral.wrap(n); if not m then return end
   local w,h=m.getSize(); local rows,prev={},{}; local x,y=1,1; local fg,bg='0','f'; local palette={}; local id,info; local ok,a,b=pcall(getId,n); if ok then id,info=a,b else print('GPU '..n..': '..tostring(a)) end
@@ -156,7 +168,10 @@ local G=(function()
     local function L(x,y,w) gpu.loadPNGRegionBytes(id,logoMini,math.floor(x*pw/800),math.floor(y*ph/400),math.floor(w*pw/800),math.max(1,math.floor(w*ph/800*(info.width/info.height)*193/763))) end
     local function tree(x,y,w,h,r,g,b) local ratio=48/56; local target=h*ratio*(info.height/info.width)*2; local tw=math.min(w,target); x=x+(w-tw)/2; w=tw; for j,row in ipairs(treeMask) do for k=1,#row,2 do R(x+row[k]*w/48,y+(j-1)*h/56,row[k+1]*w/48,h/56,r,g,b) end end end
     if not partial then gpu.clear(id,8,14,20) end; paint(R,T,L,tree); gpu.updateDisplay(id)
-   end); nativeActive=ok; if not ok then prev={}; diagnostic(e) end; return ok
+   end); nativeActive=ok
+   local status=ok and 'NATIVE OK' or ('NATIVE ERROR '..tostring(e))
+   if renderStatus[n]~=status then renderStatus[n]=status; local f=fs.open('nexus_render.db','w'); if f then for k,v in pairs(renderStatus) do f.writeLine(k..' '..v) end; f.close() end end
+   if not ok then prev={}; diagnostic(e) end; return ok
   end
   local function renderGPU(changed)
    local pw,ph=info.pixelWidth,info.pixelHeight; local cw,ch=pw/w,ph/h; local size=math.max(1,math.floor(math.min(ch*.83,cw*1.5))); local font='Monospaced'
