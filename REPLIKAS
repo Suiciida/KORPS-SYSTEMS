@@ -1,8 +1,8 @@
 -- KORPS graphical backend / DirectGPU 1.0.19
 local function gpuCoords(c)
- local x=c[1]
- if c[4]=='east' then x=x+1 elseif c[4]=='west' then x=x-1 end
- return x,c[2],c[3],c[4],c[5],c[6]
+ local f=c[4]
+ if f=='east' then f='west' elseif f=='west' then f='east' end
+ return c[1],c[2],c[3],f,c[5],c[6]
 end
 local function gpuMatches(i,c)
  local x,y,z,f,w,h=gpuCoords(c)
