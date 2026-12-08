@@ -352,103 +352,87 @@ local function identifyPositions()
  if not ok then header('FALHA DE IDENTIFICACAO'); print(tostring(err)); read() end
 end
 local setupAck={}
+local setupPaused=false
 local function setupAssistant()
  if #scanned~=22 then header('NECESSARIO SCAN DE 22 MONITORES'); read(); return end
- local progressPath='replikas_setup.db'
- local done={}
- if fs.exists(progressPath) then local f=fs.open(progressPath,'r'); done=textutils.unserialize(f.readAll()) or {}; f.close() end
- local function key(c) return table.concat(c,':') end
- for i,c in ipairs(scanned) do
-  local k=key(c); local old=physicalName(c)
-  if not (old and done[k]==old) then
-   local g,id,temporary
-   local ok,err=pcall(function()
-    if old then
-     flash[old]=os.epoch('utc')+600000
+ local path='replikas_setup.db'; local done={}
+ if fs.exists(path) then local f=fs.open(path,'r'); done=textutils.unserialize(f.readAll()) or {}; f.close() end
+ local function native(n,bg,msg)
+  local p=peripheral.wrap(n); if not p then return end
+  p.setTextScale(0.5); p.setBackgroundColor(bg); p.setTextColor(colors.white); p.clear()
+  local w,h=p.getSize(); p.setCursorPos(math.max(1,math.floor((w-#msg)/2)+1),math.ceil(h/2)); p.write(msg)
+ end
+ local function suspend()
+  for _,side in ipairs({'front','right','left'}) do
+   local p=peripheral.wrap(side)
+   if p and peripheral.hasType(side,'directgpu') then
+    for _,id in ipairs(p.listDisplays()) do
+     local info=p.getDisplayInfo(id)
+     if info.width==1 and info.height==1 then p.removeDisplay(id) end
+    end
+   end
+  end
+  for _,n in ipairs(miniNames()) do G.forget(n); miniGPU[n]=nil; miniCache[n]=nil end
+ end
+ setupPaused=true; touchPick=true
+ local tg,tid
+ local ok,err=pcall(function()
+  suspend()
+  for i,c in ipairs(scanned) do
+   local k=table.concat(c,':'); local old=physicalName(c)
+   if not (old and done[k]==old) then
+    for _,n in ipairs(miniNames()) do native(n,colors.black,'AGUARDE') end
+    if old then native(old,colors.blue,'TOQUE AQUI')
     else
-     -- Use a free slot, preferring the normal allocation.
-     local sides={G.sideFor(i),'front','right','left'}
-     for _,side in ipairs(sides) do
+     for _,side in ipairs({'front','right','left'}) do
       local p=peripheral.wrap(side)
       if p and peripheral.hasType(side,'directgpu') then
-       local ids=p.listDisplays()
-       if #ids<10 then
-        local success,v=pcall(p.createDisplayAt,table.unpack(c,1,6))
-        if success and type(v)=='number' then g,id,temporary=p,v,true; break end
-       end
+       local success,id=pcall(p.createDisplayAt,table.unpack(c,1,6))
+       if success and type(id)=='number' then tg,tid=p,id; break end
       end
      end
-     assert(g,'Sem slot GPU livre para identificar')
-     g.clear(id,8,14,20); g.drawText(id,'IDENTIFICAR',4,8,185,230,245,'DejaVu Sans',14,'bold')
-     g.drawText(id,string.format('%02d',i),12,30,185,230,245,'DejaVu Sans',30,'bold'); g.updateDisplay(id)
+     assert(tg,'GPU indisponivel')
+     tg.clear(tid,15,45,85); tg.drawText(tid,'IDENTIFICAR',4,8,255,255,255,'DejaVu Sans',14,'bold')
+     tg.drawText(tid,string.format('%02d',i),12,30,255,255,255,'DejaVu Sans',30,'bold'); tg.updateDisplay(tid)
+     if menu('POSICAO '..i..' / LOCALIZE A TELA',{'Localizei - liberar toque','Cancelar'})~=1 then return end
+     tg.removeDisplay(tid); tg,tid=nil,nil
     end
+    header('TOQUE NO MONITOR DA POSICAO '..i)
+    print('DirectGPU dos minis desligado.')
+    print('Toque na tela localizada. BACKSPACE cancela.')
+    local n
+    while true do
+     local e,v=os.pullEvent()
+     if e=='key' and (v==keys.backspace or v==keys.escape) then return end
+     if e=='monitor_touch' and v~=MAIN and peripheral.hasType(v,'monitor') and (not old or old==v) then n=v; break end
+    end
+    native(n,colors.green,'OK')
     local opts={}
     for j=1,22 do opts[j]=string.format('CAPSULA %02d',j); for _,r in ipairs(db) do if tonumber(r.capsule)==j then opts[j]=opts[j]..' / '..r.name end end end
     opts[23]='Cancelar'
-    local cap=menu(string.format('POSICAO %02d: QUAL CAPSULA?',i),opts)
-    if temporary then g.removeDisplay(id); temporary=false end
-    if old then flash[old]=nil end
+    local cap=menu('TOQUE OK / QUAL CAPSULA?',opts)
     if not cap or cap>22 then return end
-    local n=old
-    if not n then
-     -- The temporary GPU overlay is removed above so the native monitor can receive clicks.
-     header('TOQUE NA POSICAO '..i)
-     print('Toque no monitor que estava destacado.')
-     print('ENTER: selecao manual | BACKSPACE: cancelar')
-     touchPick=true
-     while true do
-      local e,name=os.pullEvent()
-      if e=='monitor_touch' and name~=MAIN and peripheral.hasType(name,'monitor') then
-       n=name; break
-      elseif e=='key' and name==keys.enter then break
-      elseif e=='key' and (name==keys.backspace or name==keys.escape) then touchPick=false; return end
-     end
-     touchPick=false
-     if n then
-      local p=peripheral.wrap(n)
-      -- Pause the normal mini renderer while showing acknowledgement.
-      setupAck[n]=os.epoch('utc')+2500
-      miniCache[n]=nil
-      sleep(2)
-      setupAck[n]=nil; miniCache[n]=nil
-      if menu('TOQUE RECEBIDO / '..n,{'Confirmar monitor tocado','Escolher manualmente','Cancelar'})~=1 then n=nil end
-     end
-    end
-    if not n then
-     local names=miniNames(); local choices={}
-     for j,name in ipairs(names) do choices[j]=name..' / CAP '..tostring(links[name] or '--') end
-     choices[#choices+1]='Cancelar'
-     while true do
-      local j=menu('SELECIONE MONITOR CABEADO',choices)
-      local candidate=names[j or 0]
-      if not candidate then return end
-      flash[candidate]=os.epoch('utc')+600000
-      local confirm=menu('MONITOR PISCANDO E O CORRETO?',{'Nao, escolher outro','Sim, confirmar','Cancelar'})
-      flash[candidate]=nil
-      if confirm==2 then n=candidate; break elseif confirm~=1 then return end
-     end
-    end
     for _,v in pairs(done) do if v~=n and tonumber(links[v])==cap then error('Capsula ja confirmada') end end
-    for name,v in pairs(G.cfg) do if name~=n and name~=MAIN and tonumber(links[name])==cap then error('Capsula possui outro display vinculado; revise em Gerenciar monitores') end end
-    if menu('CONFIRMAR CAP '..cap,{'Cancelar','Confirmar e continuar'})~=2 then return end
+    for name,v in pairs(G.cfg) do if name~=n and name~=MAIN and tonumber(links[name])==cap then error('Capsula possui outro display vinculado') end end
+    if menu('CONFIRMAR '..n..' / CAP '..cap,{'Cancelar','Confirmar e continuar'})~=2 then return end
     local v={table.unpack(c,1,6)}; v.side=G.sideFor(cap)
     G.bind(n,v)
+    suspend()
     for other,value in pairs(links) do if other~=n and tonumber(value)==cap then links[other]=links[n] end end
     links[n]=tostring(cap); saveLinks()
-    miniGPU[n]=nil; miniCache[n]=nil
     done[k]=n
-    local f=assert(fs.open(progressPath,'w')); f.write(textutils.serialize(done)); f.close()
-   end)
-   touchPick=false
-   for name in pairs(setupAck) do setupAck[name]=nil; miniCache[name]=nil end
-   if temporary then pcall(g.removeDisplay,id) end
-   if old then flash[old]=nil end
-   if not ok then header('ASSISTENTE / FALHA'); print(tostring(err)); read(); return end
-   if not done[k] then return end
+    local f=assert(fs.open(path,'w')); f.write(textutils.serialize(done)); f.close()
+    native(n,colors.green,'OK')
+   end
   end
- end
- header('ASSISTENTE CONCLUIDO'); print('22 posicoes confirmadas.'); read()
+  header('ASSISTENTE CONCLUIDO'); print('22 posicoes confirmadas.'); read()
+ end)
+ if tg then pcall(tg.removeDisplay,tid) end
+ pcall(suspend)
+ setupPaused=false; touchPick=false
+ if not ok then header('ASSISTENTE / FALHA'); print(tostring(err)); read() end
 end
+
 local function infrastructure()
  while true do
   local a=menu('INFRAESTRUTURA / '..#scanned..' MONITORES',{'Escanear sala criogenica','Banco de monitores','Diagnostico DirectGPU','Identificar posicoes','Vincular por toque','Assistente DirectGPU','Voltar'})
@@ -512,6 +496,7 @@ local function manageMonitors()
 end
 local miniCursor=0
 local function drawMinis(live)
+ if setupPaused then return end
  local byCapsule={}; for _,r in ipairs(live) do local k=tostring(tonumber(r.capsule) or r.capsule); if byCapsule[k] then byCapsule[k]=false elseif byCapsule[k]==nil then byCapsule[k]=r end end
  local names=miniNames(); if #names==0 then return end; if #names>=22 then autoNumber(names) end
  for k=1,math.min(3,#names) do
