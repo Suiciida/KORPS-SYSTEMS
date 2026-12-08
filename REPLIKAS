@@ -1,0 +1,296 @@
+-- KORPS graphical backend / DirectGPU 1.0.19
+local G=(function()
+ local path='replikas_gpu22.cfg'; local cfg={}; local active={}
+ if fs.exists(path) then local f=fs.open(path,'r'); cfg=textutils.unserialize(f.readAll()) or {}; f.close() end
+ local function save() local f=assert(fs.open(path,'w')); f.write(textutils.serialize(cfg)); f.close() end
+ local function sideFor(cap) return cap<=7 and 'front' or cap<=15 and 'right' or 'left' end
+ local function getId(n)
+  local c=cfg[n]; if not c then return end
+  local gpu=peripheral.wrap(c.side); if not gpu or not peripheral.hasType(c.side,'directgpu') then return end
+  for _,id in ipairs(gpu.listDisplays()) do local i=gpu.getDisplayInfo(id); if i.x==c[1] and i.y==c[2] and i.z==c[3] and i.facing==c[4] and i.width==c[5] and i.height==c[6] then return id,i,gpu end end
+  local id=gpu.createDisplayAt(table.unpack(c,1,6)); assert(type(id)=='number','Display indisponivel'); return id,gpu.getDisplayInfo(id),gpu
+ end
+ local function bind(n,c)
+  for other,v in pairs(cfg) do assert(other==n or v[1]~=c[1] or v[2]~=c[2] or v[3]~=c[3] or v[4]~=c[4],'Posicao ja vinculada') end
+  local old=cfg[n]; cfg[n]=c; local ok,id,info,gpu=pcall(getId,n); if not ok or not id then cfg[n]=old; error(tostring(id or 'GPU indisponivel')) end
+  if old and (old.side~=c.side or old[1]~=c[1] or old[2]~=c[2] or old[3]~=c[3] or old[4]~=c[4]) then local p=peripheral.wrap(old.side); if p then for _,j in ipairs(p.listDisplays()) do local i=p.getDisplayInfo(j); if i.x==old[1] and i.y==old[2] and i.z==old[3] and i.facing==old[4] then p.removeDisplay(j) end end end end
+  save(); active[n]=nil; return id
+ end
+ local function setup(a)
+  if a[1]=='gpu-list' then for _,side in ipairs({'front','right','left'}) do local p=peripheral.wrap(side); if p and peripheral.hasType(side,'directgpu') then print(side); for _,id in ipairs(p.listDisplays()) do print(textutils.serialize(p.getDisplayInfo(id))) end end end; return true end
+ end
+ local logo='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'
+ local function wrap(n)
+  local m=peripheral.wrap(n); if not m then return end
+  local w,h=m.getSize(); local rows,prev={},{}; local x,y=1,1; local fg,bg='0','f'; local palette={}; local id,info,gpu; local ok,a,b,c=pcall(getId,n); if ok then id,info,gpu=a,b,c else print('GPU '..n..': '..tostring(a)) end
+  local function rgb(c) local v=palette[c]; if not v then local r,g,b=m.getPaletteColor(colors.fromBlit(c)); v={math.floor(r*255+.5),math.floor(g*255+.5),math.floor(b*255+.5)} end; return table.unpack(v) end
+  local function blank() return {string.rep(' ',w),string.rep(fg,w),string.rep(bg,w)} end
+  local function clear() for j=1,h do rows[j]=blank() end end
+  clear(); local q={}
+  q.getSize=function() return w,h end
+  q.setTextScale=function(s) m.setTextScale(s); w,h=m.getSize(); prev={}; clear() end
+  q.getTextScale=m.getTextScale
+  q.setCursorPos=function(a,b) x,y=a,b end
+  q.setTextColor=function(c) fg=colors.toBlit(c) end
+  q.setBackgroundColor=function(c) bg=colors.toBlit(c) end
+  q.setPaletteColor=function(c,r,g,b) local k=colors.toBlit(c); local v=g and {math.floor(r*255+.5),math.floor(g*255+.5),math.floor(b*255+.5)} or {math.floor(r/65536)%256,math.floor(r/256)%256,r%256}; local o=palette[k]; if not o or o[1]~=v[1] or o[2]~=v[2] or o[3]~=v[3] then palette[k]=v; if g then m.setPaletteColor(c,r,g,b) else m.setPaletteColor(c,r) end; prev={} end end
+  q.clear=clear
+  q.blit=function(t,f,b) if y>=1 and y<=h then local l=math.max(1,x); local r=math.min(w,x+#t-1); if l<=r then local row=rows[y]; for i,v in ipairs({t,f,b}) do row[i]=row[i]:sub(1,l-1)..v:sub(l-x+1,r-x+1)..row[i]:sub(r+1) end end end; x=x+#t end
+  q.write=function(t) t=tostring(t); q.blit(t,string.rep(fg,#t),string.rep(bg,#t)) end
+  local function renderGPU(changed)
+   local pw,ph=info.pixelWidth,info.pixelHeight; local cw,ch=pw/w,ph/h; local size=math.max(1,math.floor(math.min(ch*.83,cw*1.5))); local font='Monospaced'
+   for _,j in ipairs(changed) do local row=rows[j]; local yy=math.floor((j-1)*ch); local hh=math.floor(j*ch)-yy; local k=1
+    while k<=w do local c=row[3]:sub(k,k); local z=k; while z<w and row[3]:sub(z+1,z+1)==c do z=z+1 end; local xx=math.floor((k-1)*cw); gpu.fillRect(id,xx,yy,math.floor(z*cw)-xx,hh,rgb(c)); k=z+1 end
+    k=1; while k<=w do local c=row[2]:sub(k,k); local z=k; while z<w and row[2]:sub(z+1,z+1)==c do z=z+1 end; local t=row[1]:sub(k,z); local lead=t:match('^%s*'); local txt=t:sub(#lead+1):gsub('%s+$',''); if #txt>0 then local r,g,b=rgb(c); gpu.drawText(id,txt,math.floor((k-1+#lead)*cw),yy,r,g,b,font,size,'plain') end; k=z+1 end
+    if j==2 and row[1]:find('K O R P S',1,true) then local lw=math.min(math.floor(cw*11),math.floor(hh*760/193)); local lh=math.floor(lw*193/760); if lh>0 then pcall(gpu.loadPNGRegionBytes,id,logo,0,yy,lw,lh) end end
+   end
+   gpu.updateDisplay(id)
+  end
+  q.flush=function() local changed={}; for j,row in ipairs(rows) do local key=table.concat(row); if prev[j]~=key then changed[#changed+1]=j; m.setCursorPos(1,j); m.blit(table.unpack(row)); prev[j]=key end end; if id and #changed>0 then local ok,e=pcall(renderGPU,changed); if not ok then print('GPU fallback '..n..': '..tostring(e)); pcall(gpu.removeDisplay,id); id=nil end end end
+  active[n]=q; return q
+ end
+ return {wrap=wrap,setup=setup,bind=bind,sideFor=sideFor,cfg=cfg,flush=function(n) if active[n] then active[n].flush() end end,forget=function(n) active[n]=nil end}
+end)()
+if G.setup({...}) then return end
+local MAIN='back'
+assert(peripheral.hasType(MAIN,'monitor'),'Monitor principal back ausente')
+if not G.cfg[MAIN] then pcall(G.bind,MAIN,{89,41,657,'north',5,3,side='front'}) end
+local m=G.wrap(MAIN)
+m.setTextScale(0.5)
+m.setPaletteColor(colors.black,0x080e14); m.setPaletteColor(colors.gray,0x263745); m.setPaletteColor(colors.cyan,0xb9e6f4)
+local W,H=m.getSize()
+local dbfile='replikas.db'
+local db={}
+if fs.exists(dbfile) then local f=fs.open(dbfile,'r'); local t=textutils.unserialize(f.readAll()); f.close(); assert(type(t)=='table','Banco invalido'); db=t end
+local function save() local f=assert(fs.open(dbfile..'.tmp','w')); f.write(textutils.serialize(db)); f.close(); if fs.exists(dbfile..'.bak') then fs.delete(dbfile..'.bak') end; if fs.exists(dbfile) then fs.move(dbfile,dbfile..'.bak') end; fs.move(dbfile..'.tmp',dbfile) end
+local protocol='korps_replikas'
+local function openLink()
+ for _,name in ipairs(peripheral.getNames()) do
+  if peripheral.hasType(name,'modem') and peripheral.call(name,'isWireless') then if not rednet.isOpen(name) then rednet.open(name) end end
+ end
+end
+local intrusion=false
+if fs.exists('replikas_security.db') then local f=fs.open('replikas_security.db','r'); intrusion=f.readAll()=='true'; f.close() end
+local function setIntrusion(on)
+ intrusion=on; local f=assert(fs.open('replikas_security.db','w')); f.write(tostring(on)); f.close()
+ if on then for _,v in ipairs(db) do v.state='CRITICA'; v.stability=math.min(v.stability,15); v.integrity=math.min(v.integrity,45); v.temp=math.max(v.temp,-20); v.bpm=110 end; save() end
+end
+local C=colors
+local page,selected,offset,frame= 'overview',1,0,0
+local hits={}
+local function put(x,y,s,fg,bg) if y<1 or y>H or x>W then return end; x=math.max(1,x); m.setCursorPos(x,y); m.setTextColor(fg or C.cyan); m.setBackgroundColor(bg or C.black); m.write(tostring(s):sub(1,W-x+1)) end
+local function center(y,s,fg,bg) put(math.max(1,math.floor((W-#s)/2)+1),y,s,fg,bg) end
+local function line(y) put(1,y,string.rep('-',W),C.gray) end
+local function button(x,y,s,fn) put(x,y,s,C.black,C.cyan); hits[#hits+1]={x,x+#s-1,y,fn} end
+local function bar(y,label,v) local n=math.max(1,W-27); put(3,y,label,C.lightGray); put(24,y,string.rep(' ',n),C.white,C.gray); put(24,y,string.rep(' ',math.floor(n*v/100)),C.white,v<40 and C.red or C.cyan); put(W-5,y,string.format('%3d%%',v),C.white) end
+local telemetry
+local links,flash={},{}
+local touchPick=false
+local miniNames
+local function draw()
+ local live=telemetry(); W,H=m.getSize()
+ hits={}; m.setBackgroundColor(C.black); m.clear(); center(2,'K O R P S  /  REPLIKAS',C.cyan); center(3,'DIVISAO DE PRESERVACAO CRIOGENICA',C.lightGray); line(4); put(2+frame%math.max(1,W-2),4,'=',C.cyan)
+ if intrusion then center(5,'ALERTA / CRIOGENIA COMPROMETIDA',C.red) end
+ if page=='overview' then
+ local by={}; for i,r in ipairs(live) do by[tonumber(r.capsule)]={r=r,i=i} end
+ local count=22; for _,r in ipairs(live) do count=math.max(count,tonumber(r.capsule) or 0) end
+ local cols=8; local rows=3; local cw=math.floor((W-2)/cols); local ch=math.floor((H-12)/rows); local cap=cols*rows
+ offset=math.max(0,math.min(offset,math.floor((count-1)/cap)*cap))
+ put(2,6,'CAPSULAS: '..count..' / REGISTROS: '..#db,C.white)
+ for j=1,cap do local n=offset+j; if n<=count then
+ local x=2+((j-1)%cols)*cw; local y=8+math.floor((j-1)/cols)*ch; local item=by[n]; local r=item and item.r
+ local fg=r and (r.state=='CRITICA' and C.red or r.state=='INSTAVEL' and C.orange or C.cyan) or C.gray
+ put(x,y,string.rep('-',cw-1),fg); put(x,y+1,string.format('CAP %02d',n),C.black,fg)
+ put(x,y+2,r and r.name:sub(1,cw-1) or 'VAZIA',C.white)
+ put(x,y+3,r and r.state or 'SEM OCUPANTE',fg)
+ if r then put(x,y+4,r.temp..' C / '..r.bpm..' BPM',fg); put(x,y+5,'EST '..r.stability..'%',fg); local wave={'--','-/','/|','|\\','\\-','--'}; local t=''; for k=1,cw-1 do t=t..wave[(k+frame+n)%6+1]:sub(1,1) end; put(x,y+6,t,fg) end
+ if item then local idx=item.i; for yy=y,y+ch-1 do hits[#hits+1]={x,x+cw-2,yy,function() selected=idx; page='detail' end} end end
+ end end
+ button(2,H-3,' REGISTROS ',function() page='list'; offset=0 end)
+ button(20,H-3,' < ',function() offset=math.max(0,offset-cap) end); button(26,H-3,' > ',function() if offset+cap<count then offset=offset+cap end end)
+ elseif page=='list' or not db[selected] then
+ page='list'; put(3,6,'REGISTROS: '..#db,C.white); put(W-18,6,'ARQUIVO LOCAL',C.cyan)
+ if #db==0 then center(math.floor(H/2),'NENHUM REGISTRO CADASTRADO',C.lightGray); center(math.floor(H/2)+2,'AGUARDANDO REGISTRO AUTORIZADO',C.gray); local n=math.min(24,W-4); local x=math.floor((W-n)/2)+1; put(x,math.floor(H/2)+4,string.rep(' ',n),C.white,C.gray); put(x+frame%n,math.floor(H/2)+4,' ',C.white,C.cyan) end
+ local capacity=math.max(1,math.floor((H-12)/3)); offset=math.max(0,math.min(offset,math.max(0,#db-capacity)))
+ for i=1,capacity do local idx=offset+i; local r=live[idx]; if r then local y=8+(i-1)*3; button(3,y,' '..r.id:sub(1,15)..' ',function() selected=idx; page='detail' end); put(20,y,r.name,C.white); put(20,y+1,'CAPSULA '..r.capsule..' / '..r.state,r.state=='CRITICA' and C.red or C.cyan) end end
+ button(20,H-3,' PAINEL ',function() page='overview'; offset=0 end); button(3,H-3,' < ANTERIOR ',function() offset=math.max(0,offset-capacity) end); button(W-12,H-3,' PROXIMO > ',function() offset=offset+capacity end)
+ else
+ local r=live[selected]; center(6,r.name,C.white); center(7,r.id..' / CAPSULA '..r.capsule,C.lightGray); put(3,9,'MODELO: '..r.model,C.white); put(3,10,'GERACAO: '..r.generation,C.white); put(3,11,'FUNCAO: '..r.role,C.white); put(3,13,'TEMPERATURA: '..r.temp..' C',C.cyan); put(3,14,'ESTADO: '..r.state,r.state=='CRITICA' and C.red or C.cyan); bar(16,'INTEGRIDADE',r.integrity); bar(18,'ESTABILIDADE',r.stability)
+ put(3,19,'FREQUENCIA CARDIACA: '..r.bpm..' BPM',C.white)
+ local gy=23; local gw=W-6; local period=math.max(9,math.floor(600/math.max(1,r.bpm))); local wave={0,0,1,0,-1,3,-2,0,1,0}; local last=0
+ for x=1,gw do
+  local p=(x-frame)%period+1; local dy=r.bpm>0 and (wave[p] or 0) or 0
+  for yy=20,25 do if x%5==0 or yy==gy then put(x+3,yy,'.',C.gray) end end
+  for d=math.min(last,dy),math.max(last,dy) do put(x+3,gy-d,d==dy and '-' or '|',r.state=='CRITICA' and C.red or C.lime) end
+  last=dy
+ end
+ put(3+frame%gw,25,'^',C.cyan)
+ put(3,26,'OBSERVACOES:',C.lightGray); local s=r.notes; for y=27,H-5 do put(3,y,s:sub(1,W-5),C.white); s=s:sub(W-4) end
+ button(3,H-3,' < REGISTROS ',function() page='overview'; offset=0 end)
+ end
+ line(H-2); put(2,H-1,'KORPS / PRESERVACAO',C.gray); put(W-12,H-1,({'|','/','-','\\'})[frame%4+1]..' ATIVO',C.cyan)
+ m.flush()
+end
+local profiles={CRIOGENIA={-196,42,100,100},ATIVA={36,76,100,100},INSTAVEL={-140,65,80,55},CRITICA={-20,110,45,15}}
+local states={'CRIOGENIA','ATIVA','INSTAVEL','CRITICA'}
+local function apply(r,state)
+ local p=profiles[state]; r.state=state; r.temp=p[1]; r.bpm=p[2]; r.integrity=p[3]; r.stability=p[4]
+end
+local function header(title)
+ term.setBackgroundColor(C.black); term.setTextColor(C.cyan); term.clear(); term.setCursorPos(1,1); print('KORPS / REPLIKAS'); term.setTextColor(C.lightGray); print(title); local tw=term.getSize(); print(string.rep('-',tw)); term.setTextColor(C.white)
+end
+local function menu(title,items)
+ local pos,offset=1,0
+ while true do
+  header(title); local w,h=term.getSize(); local cap=math.max(1,h-6); offset=math.max(0,math.min(offset,pos-1)); if pos>offset+cap then offset=pos-cap end
+  for i=1,cap do local j=offset+i; if items[j] then term.setCursorPos(1,i+3); term.setBackgroundColor(j==pos and C.cyan or C.black); term.setTextColor(j==pos and C.black or C.white); term.write(((j==pos and '> ' or '  ')..items[j]):sub(1,w)..string.rep(' ',math.max(0,w-2-#items[j]))) end end
+  term.setBackgroundColor(C.black); term.setTextColor(C.gray); term.setCursorPos(1,h-1); term.write('W/S | ENTER | BACKSPACE'); term.setCursorPos(1,h); term.write('Clique para selecionar')
+  local e,k,x,y=os.pullEvent(); if e=='key' then if k==keys.up or k==keys.w then pos=math.max(1,pos-1) elseif k==keys.down or k==keys.s then pos=math.min(#items,pos+1) elseif k==keys.enter then return pos elseif k==keys.backspace then return nil end elseif e=='mouse_click' and y>=4 and y<4+cap and items[offset+y-3] then return offset+y-3 elseif e=='mouse_scroll' then pos=math.max(1,math.min(#items,pos+k)) end
+ end
+end
+local function ask(label,old)
+ header(label); if old~=nil then print('Atual: '..tostring(old)); print('ENTER para preservar') end; write('> '); local v=read(); if v=='' and old~=nil then return old end; return v
+end
+local function edit(old)
+ local r={}; old=old or {}; for k,v in pairs(old) do r[k]=v end
+ repeat r.id=ask('Identificacao',old.id); local dup=false; for _,v in ipairs(db) do if v~=old and v.id==r.id then dup=true end end; if r.id~='' and not dup then break end; header('ID vazio ou duplicado'); sleep(1) until false
+ r.name=ask('Nome',old.name); if r.name=='' then r.name=r.id end
+ r.model=ask('Modelo',old.model); r.generation=ask('Geracao',old.generation); r.role=ask('Funcao',old.role)
+ local nextCapsule=1; local occupied={}; for _,v in ipairs(db) do if v~=old then occupied[tonumber(v.capsule) or 0]=true end end; while occupied[nextCapsule] and nextCapsule<22 do nextCapsule=nextCapsule+1 end
+ repeat
+  r.capsule=tonumber(ask('Capsula',old.capsule or nextCapsule)); local valid=r.capsule and r.capsule>=1 and r.capsule<=22 and r.capsule%1==0
+  for _,v in ipairs(db) do if v~=old and tonumber(v.capsule)==r.capsule then valid=false end end
+  if valid then break end; header('Capsula invalida ou ocupada'); sleep(1)
+ until false
+ r.notes=ask('Observacoes',old.notes); if not old.state then apply(r,intrusion and 'CRITICA' or 'CRIOGENIA') end; return r
+end
+local function choose()
+ local items={}; for i,r in ipairs(db) do items[i]=r.id..' / '..r.name end; items[#items+1]='Voltar'; local i=menu('Selecionar registro',items); if i and db[i] then return i end
+end
+
+local linkfile='replikas_monitors.db'
+if fs.exists(linkfile) then local f=fs.open(linkfile,'r'); links=textutils.unserialize(f.readAll()) or {}; f.close() end
+local function saveLinks()
+ local f=assert(fs.open(linkfile,'w')); f.write(textutils.serialize(links)); f.close()
+end
+miniNames=function()
+ local names={}
+ for _,n in ipairs(peripheral.getNames()) do
+  if n~=MAIN and peripheral.hasType(n,'monitor') then names[#names+1]=n end
+ end
+ table.sort(names,function(a,b) local x,y=tonumber(a:match("%d+$")),tonumber(b:match("%d+$")); if x and y and x~=y then return x<y end; return a<b end); return names
+end
+-- Assign free capsule numbers once, preserving existing valid links.
+local function autoNumber(names)
+ local used,changed={},false
+ for _,v in pairs(links) do local k=tonumber(v); if k then used[k]=true end end
+ for _,n in ipairs(names) do
+  if not links[n] then
+   for k=1,22 do if not used[k] then links[n]=tostring(k); used[k]=true; changed=true; break end end
+  end
+ end
+ if changed then saveLinks() end
+end
+autoNumber(miniNames())
+local miniCache,miniGPU={},{}
+local function configureGPU(n)
+ local cap=tonumber(links[n]); if not cap or cap<1 or cap>22 then header('Vincule uma capsula primeiro'); sleep(2); return end
+ local old=G.cfg[n] or {}; local c={}
+ for i,label in ipairs({'X','Y','Z'}) do c[i]=tonumber(ask('Coordenada '..label,old[i])); if not c[i] or c[i]%1~=0 then return end end
+ local faces={'north','south','east','west'}; local face=menu('Orientacao do monitor',faces); if not face then return end; c[4]=faces[face]
+ c[5],c[6]=1,1; c.side=G.sideFor(cap)
+ local ok,id=pcall(G.bind,n,c); miniGPU[n]=nil; miniCache[n]=nil
+ header(ok and 'DISPLAY VINCULADO' or 'FALHA GPU'); print(tostring(id)); print('ENTER para voltar'); read()
+end
+local function manageMonitors()
+ while true do
+  local names=miniNames(); local items={}
+  for i,n in ipairs(names) do items[i]=n..' / '..(links[n] and string.format('CAP %02d',tonumber(links[n]) or 0) or 'SEM VINCULO') end
+  table.insert(items,1,'Selecionar por toque'); items[#items+1]='Voltar'; local i=menu('MONITORES / '..#names,items); local n
+  if i==1 then
+   header('TOQUE NO MINI MONITOR'); print('BACKSPACE para cancelar'); touchPick=true
+   while true do local e,a=os.pullEvent(); if e=='key' and a==keys.backspace then break elseif e=='monitor_touch' and a~=MAIN and peripheral.hasType(a,'monitor') then n=a; break end end
+   touchPick=false
+  else n=names[(i or 0)-1] end
+  if not n then return end
+  flash[n]=os.epoch('utc')+2500
+  local a=menu(n,{'Identificar (piscar)','Vincular a capsula','Remover vinculo','Configurar DirectGPU','Voltar'})
+  if a==1 then flash[n]=os.epoch('utc')+8000; header('IDENTIFICANDO '..n); print('Monitor piscando por 8 segundos.'); sleep(8)
+  elseif a==2 then
+   local opts={}; for k=1,22 do opts[k]=string.format('CAPSULA %02d',k); for _,r in ipairs(db) do if tonumber(r.capsule)==k then opts[k]=opts[k]..' / '..r.name end end end; opts[23]='Voltar'; local j=menu('VINCULAR '..n,opts); if j and j<=22 then for other,v in pairs(links) do if other~=n and tonumber(v)==j then links[other]=links[n] end end; links[n]=tostring(j); saveLinks() end
+  elseif a==3 then links[n]=nil; saveLinks() elseif a==4 then configureGPU(n) end
+ end
+end
+local miniCursor=0
+local function drawMinis(live)
+ local byCapsule={}; for _,r in ipairs(live) do local k=tostring(tonumber(r.capsule) or r.capsule); if byCapsule[k] then byCapsule[k]=false elseif byCapsule[k]==nil then byCapsule[k]=r end end
+ local names=miniNames(); if #names==0 then return end
+ for k=1,math.min(3,#names) do
+  miniCursor=miniCursor%#names+1; local n=names[miniCursor]
+  local ok=pcall(function()
+   local a=miniGPU[n]; if not a then a=G.wrap(n); miniGPU[n]=a; a.setPaletteColor(C.black,0x080e14); a.setPaletteColor(C.cyan,0xb9e6f4); a.setPaletteColor(C.gray,0x263745) end; if a.getTextScale()~=0.5 then a.setTextScale(0.5) end
+   local w,h=a.getSize(); local cap=tonumber(links[n]); local key=cap and tostring(cap) or ''; local r=byCapsule[key]; local fg=C.cyan
+   if r then fg=r.state=='CRITICA' and C.red or r.state=='INSTAVEL' and C.orange or C.cyan end
+   local bg=C.black
+   if flash[n] and flash[n]>os.epoch('utc') then bg=frame%6<3 and C.cyan or C.black; fg=bg==C.black and C.cyan or C.black end
+   local cache=miniCache[n]; if not cache or cache.bg~=bg or cache.w~=w or cache.h~=h then a.setBackgroundColor(bg); a.clear(); cache={bg=bg,w=w,h=h,rows={}}; miniCache[n]=cache end
+   local rows={}; for y=1,h do rows[y]={string.rep(' ',w),string.rep(colors.toBlit(fg),w)} end
+   local function writeAt(x,y,t,col) if y<1 or y>h or x>w then return end; local v=tostring(t):sub(1,w-x+1); local row=rows[y]; row[1]=row[1]:sub(1,x-1)..v..row[1]:sub(x+#v); row[2]=row[2]:sub(1,x-1)..string.rep(colors.toBlit(col or fg),#v)..row[2]:sub(x+#v) end
+   local function mid(y,t,col) t=tostring(t):sub(1,w); writeAt(math.floor((w-#t)/2)+1,y,t,col) end
+   local function render()
+   local label=cap and string.format('CAP %02d',cap) or 'SEM VINCULO'
+   mid(1,label)
+   if flash[n] and flash[n]>os.epoch('utc') then mid(math.ceil(h/2),n); return end
+   if h<=5 then
+    mid(2,r and r.name or 'VAZIA',C.white)
+    mid(3,r and r.state or 'LIVRE')
+    if r then mid(4,r.temp..' C'); mid(5,r.bpm..' BPM') end
+    return
+   end
+   mid(2,string.rep('-',w),C.gray)
+   if not r then mid(math.max(3,math.floor(h/2)),byCapsule[key]==false and 'ID DUPLICADO' or 'CAPSULA VAZIA'); mid(h,'KORPS'); return end
+   mid(3,r.name,C.white); mid(4,r.state); mid(5,'KORPS',C.gray)
+   local gy=math.floor((6+h-3)/2); local period=math.max(5,math.floor(400/math.max(1,r.bpm))); local wave={0,0,1,-1,2,-1,0}; local prev=0
+   if h>=10 then for x=1,w do local d=r.bpm>0 and (wave[(x-frame)%period+1] or 0) or 0; for z=math.min(prev,d),math.max(prev,d) do local y=gy-z; if y>=6 and y<=h-3 then writeAt(x,y,z==d and '-' or '|',fg) end end; prev=d end end
+   mid(h-2,tostring(r.temp)..' C'); mid(h-1,tostring(r.bpm)..' BPM'); mid(h,'EST '..r.stability..'%')
+   end
+   render(); for y,row in ipairs(rows) do local key=row[1]..row[2]; if cache.rows[y]~=key then a.setCursorPos(1,y); a.blit(row[1],row[2],string.rep(colors.toBlit(bg),w)); cache.rows[y]=key end end; a.flush()
+  end); if not ok then miniCache[n]=nil; miniGPU[n]=nil end
+ end
+end
+
+local function admin()
+ while true do
+  local c=menu('ADMINISTRACAO | '..#db..' registros',{'Cadastrar Replika','Gerenciar registro','Consultar registros','Testar NEXUS','Ativar invasao','Encerrar invasao','Restaurar todas as capsulas','Gerenciar monitores'})
+  if c==1 then db[#db+1]=edit(); save()
+  elseif c==2 then local i=choose(); if i then local r=db[i]; local action=menu(r.name..' / '..r.state,{'Editar ficha','Alterar estado criogenico','Restaurar criogenia','Remover registro','Voltar'}); if action==1 then db[i]=edit(r); save() elseif action==2 then local st=menu('Estado criogenico',states); if st then apply(r,states[st]); if intrusion then apply(r,'CRITICA') end; save() end elseif action==3 and not intrusion then apply(r,'CRIOGENIA'); save() elseif action==4 and menu('Confirmar exclusao?',{'Cancelar','Remover definitivamente'})==2 then table.remove(db,i); page='list'; save() end end
+  elseif c==3 then local i=choose(); if i then selected=i; page='detail' end
+  elseif c==4 then header('COMUNICACAO NEXUS'); if rednet.isOpen('top') then rednet.send(65,'REPLIKAS ONLINE','korps'); print('Mensagem enviada ao ID 65.') else print('Modem indisponivel') end; print('ENTER para voltar'); read()
+  elseif c==5 then setIntrusion(true)
+  elseif c==6 then setIntrusion(false)
+  elseif c==8 then manageMonitors()
+  elseif c==7 and not intrusion and menu('Restaurar todas?',{'Cancelar','Confirmar restauracao'})==2 then for _,r in ipairs(db) do apply(r,'CRIOGENIA') end; save() end
+ end
+end
+telemetry=function()
+ local records={}; local t=os.epoch('utc')/1000
+ for i,r in ipairs(db) do local v={}; for k,x in pairs(r) do v[k]=x end; if v.bpm>0 then v.bpm=math.max(1,v.bpm+math.floor(2*math.sin(t/3+i)+0.5)) end; v.temp=v.temp+math.floor(1.5*math.sin(t/8+i)+0.5); records[i]=v end
+ return records
+end
+local function display() while true do frame=frame+1; if frame%2==1 then draw() end; drawMinis(telemetry()); local timer=os.startTimer(0.10); while true do local e,a,b,c=os.pullEvent(); if e=='timer' and a==timer then break elseif e=='peripheral' or e=='peripheral_detach' then miniCache[a]=nil; miniGPU[a]=nil; G.forget(a) elseif e=='monitor_touch' and a==MAIN and not touchPick then for _,h in ipairs(hits) do if b>=h[1] and b<=h[2] and c==h[3] then h[4](); break end end; draw() end end end end
+local function network()
+ while true do
+  openLink()
+  local sender,msg=rednet.receive(protocol,2)
+  if sender==65 and type(msg)=='table' then
+   if msg.kind=='control' and type(msg.on)=='boolean' then setIntrusion(msg.on); rednet.send(65,{kind='ack',id=msg.id},protocol) end
+   if msg.kind=='query' or msg.kind=='control' then rednet.send(65,{kind='snapshot',records=telemetry(),intrusion=intrusion},protocol) end
+  end
+ end
+end
+local function hubLink()
+ while true do local sender,p=rednet.receive('korps_deploy',2); if sender==67 and type(p)=='table' then
+ if p.op=='ping' then rednet.send(67,{op='ack',status='RECEIVER READY'},'korps_deploy')
+ elseif p.op=='deploy' or p.op=='restore' then rednet.send(67,{op='ack',status='STOP REPLIKAS AND RUN korps_receiver'},'korps_deploy') end end end
+end
+parallel.waitForAny(admin,display,network,hubLink)
