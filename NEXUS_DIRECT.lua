@@ -191,7 +191,7 @@ local G=(function()
    end
    gpu.updateDisplay(id)
   end
-  q.flush=function() if nativeActive then nativeActive=false; return end; local changed={}; for j,row in ipairs(rows) do local key=table.concat(row); if prev[j]~=key then changed[#changed+1]=j; m.setCursorPos(1,j); m.blit(table.unpack(row)); prev[j]=key end end; if id and #changed>0 then local ok,e=pcall(renderGPU,changed); if not ok then diagnostic(e); prev={} end end end
+  q.flush=function() if nativeActive then nativeActive=false; prev={}; return end; local changed={}; for j,row in ipairs(rows) do local key=table.concat(row); if prev[j]~=key then changed[#changed+1]=j; m.setCursorPos(1,j); m.blit(table.unpack(row)); prev[j]=key end end; if id and #changed>0 then local ok,e=pcall(renderGPU,changed); if not ok then diagnostic(e); prev={} end end end
   active[n]=q; return q
  end
  return {wrap=wrap,setup=setup,flush=function(n) if active[n] then active[n].flush() end end,forget=function(n) active[n]=nil end}
@@ -485,11 +485,234 @@ local function dashboard(s,r)
  if ok then s.dashboardSignature=signature; if main then
   for i,p in ipairs(pages) do hit(16+((i-1)%3)*260,145+math.floor((i-1)/3)*52,248,44,p) end
   hit(16,249,378,43,'PASSKEY'); hit(406,249,378,43,'REPLIKAS')
+ elseif aegis then
+  for i,action in ipairs({'BIO','ROOT','STABILITY'}) do hit(16,78+(i-1)*91,768,80,action) end
+ else
+  for i=1,#roles do hit(16,78+(i-1)*65,768,55,'LINK'..i) end
  end else s.dashboardSignature=nil end
  return ok
 end
 local function auxiliary(s,r)
- if r=='TERMINAL 03' and db.intrusion then s.dashboardSignature=nil; intrusion(s); return end
+ if r=='TERMINAL 03' and db.intrusion then s.dashboardSignature=nil; s.page='HOME'; intrusion(s); return end
+ if s.page~='HOME' then
+  s.dashboardSignature=nil
+  local w,h=base(s,r,r=='TERMINAL 01' and 'AEGIS / TELEMETRIA' or 'NETWORK / LINK')
+  local v=values()
+  button(s,2,4,w-3,'< VOLTAR','HOME')
+  if r=='TERMINAL 01' then
+   center(s,7,s.page=='BIO' and 'INTEGRIDADE BIOLOGICA' or s.page=='ROOT' and 'INTEGRIDADE DAS RAIZES' or 'ESTABILIDADE CRIOGENICA',C.cyan)
+   local value=s.page=='BIO' and v[2] or s.page=='ROOT' and v[5] or v[3]
+   bar(s,2,10,w-3,'Parametro atual',value)
+   center(s,14,'NX-001 / '..statusName(),C.cyan)
+  else
+   local role=roles[tonumber(s.page:match('^LINK(%d)(s,r,r=='TERMINAL 01' and 'AEGIS / PRESERVACAO' or 'NETWORK / SEGURANCA')
+ local v=values()
+ if r=='TERMINAL 01' then
+  center(s,5,'NX-001 / INTEGRIDADE',C.cyan)
+  bar(s,2,7,w-2,'Biologica',v[2])
+  bar(s,2,10,w-2,'Raizes',v[5])
+  bar(s,2,13,w-2,'Estabilidade',v[3])
+  center(s,h-5,db.failure and 'PRESERVACAO EM RISCO' or 'PRESERVACAO ATIVA',db.failure and C.red or C.lime)
+ else
+  center(s,5,'LINKS / REDE INTERNA',C.cyan)
+  for i,role in ipairs(roles) do
+   put(s,2,6+i*2,role,C.lightGray)
+   local online=screens[role]~=nil
+   put(s,math.max(17,w-9),6+i*2,online and 'ONLINE' or 'OFFLINE',online and C.lime or C.red)
+  end
+  center(s,h-5,db.failure and 'ALERTA CRIOGENICO' or 'REDE OPERACIONAL',db.failure and C.red or C.lime)
+ end
+ local width=math.max(1,w-4)
+ put(s,3,h-4,string.rep('-',width),C.blue)
+ put(s,3+tick%width,h-4,'>',C.cyan)
+ center(s,h-3,({'|','/','-','\\'})[tick%4+1]..' MONITORAMENTO ATIVO',C.lightGray)
+end
+local function terminal(s,r)
+ if r~='TERMINAL 02' then auxiliary(s,r); return end
+ if s.page=='HOME' and dashboard(s,r) then return end
+ s.dashboardSignature=nil
+ if r=='TERMINAL 02' and s.page=='LEGACY' then legacy(s); return end
+ if s.page=='NEXUS' then nexus(s,r); button(s,1,4,10,'< VOLTAR','HOME'); return end
+ local main=r=='TERMINAL 02'
+ local w,h=base(s,r,s.page=='HOME' and (main and 'CENTRAL COMMAND // PRINCIPAL' or 'ESTACAO AUXILIAR') or s.page)
+ if s.page=='HOME' then
+  if main then
+   local v=values(); local status=db.mode>=4 and C.red or C.lime
+   put(s,2,5,'NEXUS: '..statusName(),status)
+   put(s,2,6,string.format('TEMP: %.1f C | INTEGRIDADE: %d%%',v[1],v[2]),C.cyan)
+   local cw=math.floor((w-7)/3)
+   for i,p in ipairs(pages) do button(s,2+((i-1)%3)*(cw+2),8+math.floor((i-1)/3)*2,cw,p,p) end
+   button(s,2,12,w-2,'LEGACY ACCESS / PASS-KEY','PASSKEY')
+   button(s,2,14,w-2,'REPLIKAS / '..(tick-lastReply<30 and 'ONLINE' or 'OFFLINE'),'REPLIKAS')
+   if h>=25 then put(s,2,16,'NEXUS PRESERVATION INITIATIVE',C.cyan); put(s,2,17,'PRESERVAR / PROTEGER / SOBREVIVER',C.lightGray) end
+   center(s,h-5,({'|','/','-','\\'})[tick%4+1]..' LINK ATIVO',C.lightGray)
+   center(s,h-4,db.failure and 'A HUMANIDADE ESTA AMEACADA.' or 'A HUMANIDADE SOB NOSSA PROTECAO.',C.cyan)
+   return
+  end
+
+ end
+ button(s,1,4,10,'< VOLTAR','HOME')
+ if s.page=='REPLIKAS' then
+  local live=tick-lastReply<30
+  put(s,2,6,live and 'LINK ONLINE' or 'OFFLINE / DADOS DESATUALIZADOS',live and C.lime or C.red)
+  local records=remote.records or {}
+  put(s,2,7,'REGISTROS: '..#records..' | '..(remote.intrusion and 'INVASAO' or 'PRESERVACAO'),remote.intrusion and C.red or C.cyan)
+  local r=records[remoteIndex or 0]
+  if r then
+   local function fmt(v) if type(v)=='table' then return table.concat(v,', ') end; return tostring(v or '-') end
+   local lines={r.name..' / '..r.id,'CATEGORIA: '..fmt(r.category),'PRONOMES: '..fmt(r.pronouns),'PROTESES: '..fmt(r.prostheses),'ANATOMIA: '..fmt(r.speciesParts),'DNA: '..fmt(r.speciesDNA),'IRMA: '..fmt(r.siblingId),'COMPLEMENTARIDADE: '..fmt(r.siblingNotes),'MODELO: '..r.model,'GERACAO: '..r.generation,'FUNCAO: '..r.role,'CAPSULA: '..r.capsule,'ESTADO: '..r.state,'TEMPERATURA: '..r.temp..' C','BPM: '..r.bpm,'INTEGRIDADE: '..r.integrity..'%','ESTABILIDADE: '..r.stability..'%','OBS: '..fmt(r.notes),'ASCLEPIUS: '..fmt(r.clinicalNotes)}
+   local limit=math.max(1,h-(h>=36 and 20 or 13)); s.maxOffset=math.max(0,#lines-limit)
+   for i=1,limit do if lines[i+s.offset] then put(s,2,8+i,lines[i+s.offset],C.white) end end
+   if h>=36 then local wave={0,0,1,0,-1,3,-2,0,1,0}; for x=3,w-3 do local dy=r.bpm>0 and (wave[(x-tick)%math.max(10,math.floor(300/math.max(1,r.bpm)))+1] or 0) or 0; put(s,x,h-7-dy,'*',C.lime) end end
+   button(s,2,h-3,14,'< REGISTROS','RP_LIST'); button(s,18,h-3,8,'SUBIR','PREV'); button(s,28,h-3,9,'DESCER','NEXT')
+  else
+   local cap=math.max(1,h-13); s.maxOffset=math.max(0,#records-cap); s.offset=math.min(s.offset,s.maxOffset)
+   for i=1,cap do local idx=i+s.offset; local v=records[idx]; if v then button(s,2,8+i,w-3,v.id..' / '..v.name..' / '..v.state,'RP_'..idx) end end
+   button(s,2,h-3,12,'< ANTERIOR','PREV'); button(s,w-12,h-3,12,'PROXIMO >','NEXT')
+  end
+  return
+ end
+ local lines={}
+ if s.page=='AEGIS' then lines={'DIRETRIZ PRIMARIA','Proteger a NEXUS.','Preservar a humanidade.','','Diretriz: preservacao integral.','Prioridade: NX-001.','Estado NEXUS: '..statusName()}
+ elseif s.page=='ARQUIVOS' then lines={'ARQUIVO NX-001','A NEXUS e o centro de tudo.','A KORPS existe para protege-la.','A arvore representa a salvacao','do mundo e da humanidade.'}
+ elseif s.page=='PESSOAL' then lines={'CADASTRO DE MEMBROS','Nenhum registro cadastrado.','Nenhum registro adicional disponivel.'}
+ elseif s.page=='PESQUISAS' then lines={'PROJETO NX-001','Preservacao criogenica da NEXUS.','Monitoramento criogenico.','Controle criogenico central.'}
+ elseif s.page=='SISTEMA' then
+  lines={'REDE INTERNA / DIAGNOSTICO'}; for _,role in ipairs(roles) do lines[#lines+1]=role..': '..(screens[role] and 'ONLINE' or 'OFFLINE') end
+  if main and not db.intrusion then
+   put(s,2,12,'CONTROLE CRIOGENICO',C.cyan)
+   for i,st in ipairs(states) do button(s,2,12+i,w-3,(not db.failure and db.mode==i and '> ' or '  ')..st,'MODE'..i) end
+   button(s,2,19,w-3,'INICIAR FALHA CRIOGENICA','FAILURE')
+   button(s,2,21,w-3,'RESTAURAR CRIOESTASE','RESTORE')
+  else put(s,2,12,db.intrusion and 'CONTROLE BLOQUEADO' or 'CONTROLE: TERMINAL 02',C.lightGray) end
+ end
+ local limit=s.page=='SISTEMA' and math.min(6,h-10) or h-10
+ for i=1,limit do if lines[i+s.offset] then put(s,2,5+i,lines[i+s.offset],C.white) end end
+ if #lines>limit then button(s,2,h-3,10,'< ANTERIOR','PREV'); button(s,w-10,h-3,10,'PROXIMO >','NEXT') end
+ s.maxOffset=math.max(0,#lines-limit)
+end
+connect()
+for _,s in pairs(screens) do s.m.setBackgroundColor(C.black); s.m.clear(); local w,h=s.m.getSize(); center(s,math.floor(h/2),'K O R P S',C.cyan); center(s,math.floor(h/2)+2,'INITIALIZING LIFE PRESERVATION',C.lightGray) end
+for frame=1,8 do
+ for _,s in pairs(screens) do
+  local w,h=s.m.getSize(); local bw=w-8
+  put(s,5,math.floor(h/2)+4,string.rep(' ',bw),C.white,C.gray)
+  put(s,5,math.floor(h/2)+4,string.rep(' ',math.floor(bw*frame/8)),C.white,C.cyan)
+ end
+ for _,s in pairs(screens) do s.m.flush() end
+ sleep(0.15)
+end
+local function render()
+ for _,r in ipairs(roles) do local s=screens[r]; if s then local ok,err=pcall(function() if r=='NEXUS' then nexus(s,r) else terminal(s,r) end; s.m.flush() end); if not ok then print(r..': '..tostring(err)); screens[r]=nil end end end
+end
+render(); local timer=os.startTimer(0.15); local lastTick=os.epoch('utc')
+local selected=1
+local editing=false
+local buffer=''
+local notice=''
+local options={'RESTAURAR ESTABILIDADE','INICIAR INSTABILIDADE','DURACAO DA FALHA','PAUSAR / RETOMAR','REINICIAR DEGRADACAO','ATIVAR INVASAO / NEXUS','ENCERRAR INVASAO','ALTERAR PASS-KEY','BLOQUEAR SETOR INFERIOR','INVADIR REPLIKAS','INVASAO GERAL','ENCERRAR INVASAO REPLIKAS'}
+local function panel()
+ local w,h=term.getSize()
+ term.setBackgroundColor(C.black); term.setTextColor(C.cyan); term.clear()
+ local function row(y,t,col,bg)
+  if y>h then return end
+  term.setCursorPos(1,y); term.setBackgroundColor(bg or C.black); term.setTextColor(col or C.white); term.clearLine(); term.write(t:sub(1,w))
+ end
+ row(1,' KORPS // CONTROLE ADMINISTRATIVO',C.black,C.cyan)
+ row(3,'NEXUS: '..statusName(),db.failure and C.red or C.lime)
+ row(4,string.format('Duracao: %ds | Progresso: %d%%',db.duration,math.floor(db.elapsed/6)),C.lightGray)
+ row(5,db.intrusion and 'INVASAO ATIVA // TERMINAL 03' or (db.paused and 'PROGRESSAO PAUSADA' or 'CONTROLE OPERACIONAL'),C.lightGray)
+ local start=math.max(1,selected-8); for i=start,math.min(#options,start+8) do local t=options[i]; row(7+i-start,(selected==i and '> ' or '  ')..t,selected==i and C.black or C.cyan,selected==i and C.cyan or C.black) end
+ row(16,editing and ((editing=='passkey' and 'Nova chave: ' or 'Segundos (10-86400): ')..buffer..'_') or 'W/S ou setas | ENTER | Clique',C.white)
+ row(17,notice,C.lightGray)
+ row(18,'Ctrl+T: sair | Rede fixa',C.gray)
+ term.setBackgroundColor(C.black)
+end
+local function activate()
+ if selected==1 then db.intrusion=false; db.failure=false; db.mode=1; db.elapsed=0; db.stage=1; db.paused=false; log('ADMIN: crioestase restaurada.')
+ elseif selected==2 or selected==5 then db.failure=true; db.mode=4; db.elapsed=0; db.stage=1; db.paused=false; log('ADMIN: falha criogenica iniciada.')
+ elseif selected==3 then editing='duration'; buffer=''; notice='Informe a duracao em segundos.'
+ elseif selected==4 then db.paused=not db.paused; log(db.paused and 'ADMIN: progressao suspensa.' or 'ADMIN: progressao retomada.')
+ elseif selected==6 then
+  db.intrusion=true
+  if not db.failure then db.failure=true; db.mode=4; db.elapsed=0; db.stage=1 end
+  db.paused=false; log('SEGURANCA: origem desconhecida. Controle criogenico violado.')
+ elseif selected==7 then db.intrusion=false; log('SEGURANCA: acesso local restabelecido.')
+ elseif selected==8 then editing='passkey'; buffer=''; notice='Chave numerica de 4 a 8 digitos.'
+ elseif selected==9 then access(false); if screens['TERMINAL 02'] then screens['TERMINAL 02'].page='HOME' end; log('ADMIN: setor inferior bloqueado.')
+ elseif selected>=10 then
+  if tick-lastReply>=30 then notice='REPLIKAS OFFLINE: comando nao enviado.' else
+   pending=tostring(os.epoch('utc')); rednet.send(66,{kind='control',id=pending,on=selected~=12},protocol); notice='Aguardando confirmacao.'
+   if selected==11 then db.intrusion=true; if not db.failure then db.failure=true; db.mode=4; db.elapsed=0; db.stage=1 end; db.paused=false; log('SEGURANCA: invasao geral iniciada.') end
+  end
+ end
+ save(DB,db); render(); panel()
+end
+panel()
+while true do
+ local e,a,b,c=os.pullEvent()
+ if e=='timer' and a==timer then local now=os.epoch('utc'); local dt=math.max(0,(now-lastTick)/1000); lastTick=now; timer=os.startTimer(0.15); tick=tick+1; recovery=math.max(0,recovery-1)
+  if db.failure and not db.paused and (db.elapsed or 0)<600 then
+   db.elapsed=math.min(600,(db.elapsed or 0)+dt*600/db.duration)
+   local i=db.stage or 1
+   local nextStage=math.min(6,math.floor(db.elapsed/120)+1)
+   if nextStage>i then db.stage=nextStage; db.mode=db.stage>=5 and 5 or 4; log('NEXUS: '..statusName())
+   elseif tick%10==0 or db.elapsed>=600 then save(DB,db) end
+  end
+  if tick%10==0 then openLink(); rednet.send(66,{kind='query'},protocol) end
+  connect(); render(); if tick%4==0 then panel() end
+ elseif e=='rednet_message' and a==66 and c==protocol and type(b)=='table' then
+  if b.kind=='snapshot' and type(b.records)=='table' then remote=b; lastReply=tick; save('replikas_cache.db',remote)
+  elseif b.kind=='ack' and pending and b.id==pending then pending=nil; notice='REPLIKAS: comando confirmado.' end
+ elseif e=='char' and editing then
+  if a:match('^%d$') and #buffer<(editing=='passkey' and 8 or 5) then buffer=buffer..a end; panel()
+ elseif e=='key' then
+  if editing then
+   if a==keys.backspace then buffer=buffer:sub(1,-2)
+   elseif a==keys.escape then editing=false; notice='Edicao cancelada.'
+   elseif a==keys.enter and editing=='passkey' then if #buffer>=4 then db.passkey=buffer; editing=false; access(false); notice='PASS-KEY atualizada.'; save(DB,db) else notice='Minimo 4 digitos.' end
+   elseif a==keys.enter then local n=tonumber(buffer); if n and n>=10 and n<=86400 then db.duration=n; editing=false; notice='Duracao atualizada.'; log('ADMIN: duracao '..n..'s.'); render() else notice='Valor invalido.' end end
+  elseif a==keys.up or a==keys.w then selected=(selected-2)%#options+1
+  elseif a==keys.down or a==keys.s then selected=selected%#options+1
+  elseif a==keys.enter then activate() end
+  panel()
+ elseif e=='mouse_click' and not editing and c>=7 and c<=15 then selected=math.max(1,selected-8)+c-7; if options[selected] then activate() end
+ elseif e=='peripheral' or e=='peripheral_detach' or e=='monitor_resize' then
+  if e=='peripheral_detach' then for r,s in pairs(screens) do if s.name==a then screens[r]=nil end end end
+  connect(); render()
+ elseif e=='monitor_touch' then
+  for r,s in pairs(screens) do if r~='NEXUS' and s.name==a then
+   for _,bt in ipairs(s.buttons) do if c==bt.y and b>=bt.x and b<bt.x+bt.w then
+    s.dashboardSignature=nil
+    local mode=tonumber(bt.action:match('^MODE(%d)$'))
+    if r=='TERMINAL 02' and bt.action=='PASSKEY' then entry=''; denied=false; s.page='LEGACY'
+    elseif r=='TERMINAL 02' and bt.action:sub(1,3)=='PK_' then
+     local k=bt.action:sub(4)
+     if k=='BACK' then access(false); s.page='HOME'
+     elseif k=='DEL' then entry=entry:sub(1,-2); denied=false
+     elseif k=='OK' then if entry==db.passkey then access(true); log('LEGACY: setor inferior autorizado.') else entry=''; denied=true end
+     elseif k:match('^%d$') and #entry<8 then entry=entry..k; denied=false end
+    elseif bt.action=='FAILURE' and r=='TERMINAL 02' then db.failure=true; db.paused=false; db.elapsed=0; db.stage=1; db.mode=4; log('ALERTA VERMELHO: falha reiniciada.')
+    elseif bt.action=='RESTORE' and r=='TERMINAL 02' then db.failure=false; db.paused=false; db.elapsed=0; db.stage=1; db.mode=1; log('Crioestase restaurada.')
+    elseif mode then if r=='TERMINAL 02' and profiles[mode] then db.failure=false; db.paused=false; db.mode=mode; log('Estado: '..states[mode]) end
+    elseif bt.action=='RP_LIST' then remoteIndex=nil; s.offset=0
+    elseif bt.action:match('^RP_%d+$') then remoteIndex=tonumber(bt.action:sub(4)); s.offset=0
+    elseif bt.action=='REPLIKAS' then s.page='REPLIKAS'; remoteIndex=nil; s.offset=0
+    elseif bt.action=='NEXT' then s.offset=math.min(s.maxOffset or 0,s.offset+1)
+    elseif bt.action=='PREV' then s.offset=math.max(0,s.offset-1)
+    else s.page=bt.action; s.offset=0 end
+    break
+   end end
+  end end; render()
+ end
+end
+)) or 1]
+   center(s,7,role,C.cyan)
+   center(s,10,screens[role] and 'ONLINE' or 'OFFLINE',screens[role] and C.lime or C.red)
+   center(s,13,'REDE INTERNA KORPS',C.lightGray)
+  end
+  return
+ end
  if dashboard(s,r) then return end
  local w,h=base(s,r,r=='TERMINAL 01' and 'AEGIS / PRESERVACAO' or 'NETWORK / SEGURANCA')
  local v=values()
@@ -667,8 +890,9 @@ while true do
   if e=='peripheral_detach' then for r,s in pairs(screens) do if s.name==a then screens[r]=nil end end end
   connect(); render()
  elseif e=='monitor_touch' then
-  for r,s in pairs(screens) do if r=='TERMINAL 02' and s.name==a then
+  for r,s in pairs(screens) do if r~='NEXUS' and s.name==a then
    for _,bt in ipairs(s.buttons) do if c==bt.y and b>=bt.x and b<bt.x+bt.w then
+    s.dashboardSignature=nil
     local mode=tonumber(bt.action:match('^MODE(%d)$'))
     if r=='TERMINAL 02' and bt.action=='PASSKEY' then entry=''; denied=false; s.page='LEGACY'
     elseif r=='TERMINAL 02' and bt.action:sub(1,3)=='PK_' then
