@@ -216,6 +216,40 @@ local telemetry
 local links,flash={},{}
 local touchPick=false
 local miniNames
+local function clinical(r,variant)
+ local function val(v) return v~=nil and tostring(v)~='' and tostring(v)~='-' and tostring(v) or 'nao informado' end
+ local function describe(v)
+  if type(v)=='table' then return #v==0 and 'nenhum registrado' or table.concat(v,', ') end
+  return val(v)
+ end
+ local cat=categories[r.category]
+ local lines={}
+ lines[1]=(variant==2 and 'Avaliacao documental de ' or 'Registro clinico de ')..val(r.name)..', ID '..val(r.id)..', capsula '..val(r.capsule)..'. Modelo '..val(r.model)..', geracao '..val(r.generation)..'. Sexo: '..val(r.sex)..'.'
+ lines[2]='Classificacao: '..(cat and cat.name or 'nao informada')..'. Funcao: '..val(r.role)..'.'
+ lines[3]='Proteses registradas: '..describe(r.prostheses or r.implants)..'. A avaliacao funcional depende de exame apos reativacao.'
+ lines[4]='Caracteristicas anatomicas de outras especies: '..describe(r.speciesParts)..'. DNA de outras especies: '..describe(r.speciesDNA)..'. Os dados nao permitem inferir compatibilidade genetica ou origem de cada estrutura.'
+ lines[5]='Estado registrado: '..val(r.state)..'. Temperatura: '..val(r.temp)..' C. Frequencia cardiaca: '..val(r.bpm)..' BPM. Integridade: '..val(r.integrity)..'%. Estabilidade: '..val(r.stability)..'%.'
+ if r.state=='CRITICA' then lines[6]='Prioridade emergencial. Recomenda-se avaliacao da unidade pela equipe de preservacao.'
+ elseif r.state=='INSTAVEL' or (tonumber(r.stability) or 100)<70 or (tonumber(r.integrity) or 100)<80 then lines[6]='Parametros reduzidos ou instaveis. Recomenda-se acompanhamento reforcado.'
+ elseif r.state=='CRIOGENIA' then lines[6]='Unidade em preservacao criogenica. Recomenda-se acompanhamento dos parametros e avaliacao antes da reativacao.'
+ else lines[6]='Recomenda-se acompanhamento conforme os parametros registrados.' end
+ if r.history and r.history~='' then lines[#lines+1]='Historico informado: '..r.history end
+ if r.notes and r.notes~='' then lines[#lines+1]='Observacoes da equipe: '..r.notes end
+ return table.concat(lines,'\n\n')
+end
+local function wrapClinical(s,width)
+ local out={}
+ for paragraph in (s..'\n'):gmatch('(.-)\n') do
+  local line=''
+  for word in paragraph:gmatch('%S+') do
+   while #word>width do if line~='' then out[#out+1]=line; line='' end; out[#out+1]=word:sub(1,width); word=word:sub(width+1) end
+   if #line+#word+1>width then out[#out+1]=line; line=word elseif line=='' then line=word else line=line..' '..word end
+  end
+  out[#out+1]=line
+ end
+ return out
+end
+local reportPage=1
 local graphicHits={}
 local function gh(x,y,w,h,fn) graphicHits[#graphicHits+1]={x,y,w,h,fn} end
 local function draw()
@@ -315,6 +349,19 @@ local function draw()
   end end
   local fy=218; R(12,fy,180,24,25,55,70); T('ANTERIOR',22,fy+5,14,nil,nil,nil,160,17); gh(12,fy,180,24,function() offset=math.max(0,offset-capacity) end); R(320,fy,180,24,25,65,78); T('PAINEL',340,fy+5,14,nil,nil,nil,150,17); gh(320,fy,180,24,function() page='overview'; offset=0 end); R(628,fy,180,24,25,55,70); T('PROXIMO',638,fy+5,14,nil,nil,nil,160,17); gh(628,fy,180,24,function() offset=math.min(math.max(0,#db-capacity),offset+capacity) end)
  end)
+ elseif page=='report' and live[selected] then
+ local r=db[selected]
+ m.native(function(pw,ph,rect,txt,mark)
+  local sx,sy=pw/820,ph/243
+  local function R(x,y,w,h,a,b,c) rect(x*sx,y*sy,w*sx,h*sy,a,b,c) end
+  local function T(t,x,y,z,w,h) txt(tostring(t),x*sx,y*sy,z*sy,210,232,245,true,w*sx,h*sy) end
+  R(0,0,820,38,12,24,36); mark(10*sx,5*sy,165*sx); T('ASCLEPIUS / RELATORIO CLINICO',190,5,15,610,17); T(r.name,190,23,11,610,12)
+  local lines=wrapClinical(clinical(r,r.reportVariant),55); local capacity=11; local pages=math.max(1,math.ceil(#lines/capacity)); reportPage=math.max(1,math.min(pages,reportPage))
+  R(10,42,800,170,17,30,43)
+  for j=1,capacity do local line=lines[(reportPage-1)*capacity+j]; if line then T(line,20,47+(j-1)*14,11,780,13) end end
+  local function B(x,w,label,fn) R(x,218,w,24,25,65,78); T(label,x+8,223,13,w-16,17); gh(x,218,w,24,fn) end
+  B(8,150,'FICHA',function() page='detail' end); B(170,150,'ANTERIOR',function() reportPage=math.max(1,reportPage-1) end); T(reportPage..' / '..pages,355,224,12,105,15); B(630,180,'PROXIMO',function() reportPage=math.min(pages,reportPage+1) end)
+ end)
  elseif page=='detail' and live[selected] then
  local r=live[selected]
  m.native(function(pw,ph,rect,txt,mark,emblem)
@@ -341,7 +388,7 @@ local function draw()
    R(422,y+13,374,4,40,58,70); R(422,y+13,374*value/100,4,80,190,175)
   end
   R(12,164,796,48,17,30,43); T('OBSERVACOES / '..tostring(r.notes or ''),22,170,12,776,15); T('HISTORICO / '..tostring(r.history or '-'),22,188,11,776,15)
-  local fy=218; R(8,fy,180,24,25,65,78); T('PAINEL',18,fy+5,14,160,17); gh(8,fy,180,24,function() page='overview'; offset=0 end); R(205,fy,180,24,25,55,70); T('REGISTROS',215,fy+5,14,160,17); gh(205,fy,180,24,function() page='list'; offset=0 end)
+  local fy=218; R(8,fy,180,24,25,65,78); T('PAINEL',18,fy+5,14,160,17); gh(8,fy,180,24,function() page='overview'; offset=0 end); R(205,fy,180,24,25,55,70); T('REGISTROS',215,fy+5,14,160,17); gh(205,fy,180,24,function() page='list'; offset=0 end); R(405,fy,400,24,25,65,78); T('ASCLEPIUS / RELATORIO',415,fy+5,14,380,17); gh(405,fy,400,24,function() reportPage=1; page='report' end)
  end)
  else m.resetNative() end
  m.flush()
@@ -391,6 +438,14 @@ local function multi(label,current,options)
   else local v=choices[k-3]; local found=false; for i,x in ipairs(values) do if x==v then table.remove(values,i); found=true; break end end; if not found then values[#values+1]=v end end
  end
 end
+local function showClinical(r)
+ local lines=wrapClinical(clinical(r,r.reportVariant),math.max(10,term.getSize()-2)); local p=1
+ while true do
+  local w,h=term.getSize(); local cap=math.max(1,h-5); local pages=math.max(1,math.ceil(#lines/cap)); p=math.max(1,math.min(p,pages)); header('ASCLEPIUS / '..p..' / '..pages)
+  for j=1,cap do term.setCursorPos(1,j+3); term.write(lines[(p-1)*cap+j] or '') end
+  term.setCursorPos(1,h); term.write('A/D | SCROLL | ENTER VOLTAR'); local e,k=os.pullEvent(); if e=='key' then if k==keys.enter or k==keys.backspace then return elseif k==keys.a or k==keys.left then p=p-1 elseif k==keys.d or k==keys.right then p=p+1 end elseif e=='mouse_scroll' then p=p+k end
+ end
+end
 local function edit(old)
  local r={}; local original=old; old=old or {}; for k,v in pairs(old) do r[k]=v end
  r.prostheses=r.prostheses or r.implants
@@ -400,8 +455,8 @@ local function edit(old)
    'Identificacao: '..summary(r.id),'Nome: '..summary(r.name),'Categoria: '..(categories[r.category] and categories[r.category].name or 'Nao classificado'),
    'Modelo: '..summary(r.model),'Geracao: '..summary(r.generation),'Funcao: '..summary(r.role),'Sexo: '..summary(r.sex),
    'Proteses: '..summary(r.prostheses),'Partes de especies: '..summary(r.speciesParts),'DNA de especies: '..summary(r.speciesDNA),
-   'Capsula: '..summary(r.capsule),'Observacoes','Historico clinico','Salvar ficha','Cancelar'})
-  if not k or k==15 then return nil end
+   'Capsula: '..summary(r.capsule),'Observacoes','Historico clinico','Gerar / consultar relatorio ASCLEPIUS','Salvar ficha','Cancelar'})
+  if not k or k==16 then return nil end
   if k==1 then r.id=ask('Identificacao',r.id)
   elseif k==2 then r.name=ask('Nome',r.name)
   elseif k==3 then local q=menu('Categoria',{'A / Exploradores','B / Maquinarios','C / Magiologos','OMEGA / Combatentes','Sem categoria'}); if q then r.category=({'A','B','C','OMEGA'})[q] end
@@ -415,10 +470,11 @@ local function edit(old)
   elseif k==11 then local items,nums={},{}; for n=1,22 do local used=false; for _,v in ipairs(db) do if v~=original and tonumber(v.capsule)==n then used=true end end; if not used then items[#items+1]=string.format('CAP %02d / DISPONIVEL',n); nums[#items]=n end end; items[#items+1]='Voltar'; local q=menu('Selecionar capsula',items); if nums[q or 0] then r.capsule=nums[q] end
   elseif k==12 then r.notes=ask('Observacoes',r.notes)
   elseif k==13 then r.history=ask('Historico clinico',r.history)
-  elseif k==14 then
+  elseif k==14 then r.reportVariant=(r.reportVariant or 1)%2+1; r.reportDate=os.epoch('utc'); showClinical(r)
+  elseif k==15 then
    local valid=r.id and r.id~='' and r.capsule and tonumber(r.capsule)>=1 and tonumber(r.capsule)<=22
    for _,v in ipairs(db) do if v~=original and (v.id==r.id or tonumber(v.capsule)==tonumber(r.capsule)) then valid=false end end
-   if valid then r.name=(r.name and r.name~='') and r.name or r.id; r.model=r.model or 'Replika'; r.generation=r.generation or '-'; r.role=r.role or '-'; r.notes=r.notes or ''; r.history=r.history or ''; r.implants=nil; if not r.state then apply(r,intrusion and 'CRITICA' or 'CRIOGENIA') end; return r end
+   if valid then r.name=(r.name and r.name~='') and r.name or r.id; r.model=r.model or 'Replika'; r.generation=r.generation or '-'; r.role=r.role or '-'; r.notes=r.notes or ''; r.history=r.history or ''; r.implants=nil; if not r.state then apply(r,intrusion and 'CRITICA' or 'CRIOGENIA') end; r.reportDate=os.epoch('utc'); return r end
    header('Informe ID unico e capsula livre'); sleep(2)
   end
  end
