@@ -41,6 +41,15 @@ local G=(function()
   local id=gpu.createDisplayWithResolution(table.unpack(c)); return id,gpu.getDisplayInfo(id)
  end
  local function setup(a)
+  if a[1]=='gpu-touch' then
+   print('Toque nos monitores. Ctrl+T encerra.')
+   while true do
+    local ev={os.pullEvent()}
+    if ev[1]~='timer' and ev[1]~='rednet_message' and ev[1]~='modem_message' and ev[1]~='key' and ev[1]~='key_up' and ev[1]~='char' then
+     print(textutils.serialize(ev,{compact=true}))
+    end
+   end
+  end
   if a[1]=='gpu-teste' then
    for _,n in ipairs({'left','monitor_7','monitor_6','monitor_8'}) do
     local id,i=getId(n); assert(id and i,'Sem display: '..n)
