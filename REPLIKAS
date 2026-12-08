@@ -174,7 +174,7 @@ local function draw()
   local function T(t,x,y,z,r,g,b,bold) txt(t,x*sx,y*sy,z*sy,r,g,b,bold) end
   local function label(t,x,y,z) T(t,x,y,z,155,184,198) end
   local by={}; local occupied=0; for _,r in ipairs(live) do local n=tonumber(r.capsule); if n and n>=1 and n<=22 then if not by[n] then occupied=occupied+1 end; by[n]=r end end
-  R(0,0,820,38,14,24,32); mark(12*sx,7*sy,85*sx)
+  R(0,0,820,38,12,24,36); R(0,0,820,2,100,185,220); mark(12*sx,7*sy,85*sx)
   T('REPLIKAS  /  CRYOGENIC CONTROL',110,4,14,235,244,249,true)
   label('PRESERVACAO  //  TERMINAL 066',110,21,10)
   T('22  UNIDADES',455,5,12,210,230,240,true)
@@ -187,13 +187,13 @@ local function draw()
   for j=1,24 do local n=offset+j; if n<=22 then
    local x=(1+(j-1)%8*cw)*820/W; local y=(7+math.floor((j-1)/8)*ch)*243/H; local ww=cw*820/W-4; local hh=ch*243/H-3; local r=by[n]
    local rr,gg,bb=65,85,99; if r then rr,gg,bb=80,205,185; if r.state=='CRITICA' then rr,gg,bb=240,75,75 elseif r.state=='INSTAVEL' then rr,gg,bb=235,165,65 end end
-   R(x,y,ww,hh,17,30,40); R(x+3,y+2,ww-5,2,35,53,65); R(x,y,ww,1,rr,gg,bb); R(x,y,2,hh,rr,gg,bb)
+   R(x,y,ww,hh,15,27,39); R(x+3,y+2,ww-5,2,35,53,65); R(x+3,y+15,ww-6,1,30,49,63); R(x,y,ww,1,rr,gg,bb); R(x,y,2,hh,rr,gg,bb)
    T(string.format('%02d',n),x+6,y+3,15,225,240,245,true)
    R(x+ww-9,y+5,3,3,rr,gg,bb)
    T(r and tostring(r.name):sub(1,10) or 'VAZIA',x+28,y+5,10,185,220,230,true)
    if r then
     T(tostring(r.temp)..' C',x+6,y+19,10,rr,gg,bb,true); T(tostring(r.bpm)..' BPM',x+49,y+19,9,185,220,230)
-    local wave={0,0,0,1,0,-2,5,-3,0,0,1,0}; for k=0,math.floor(ww-14),3 do local d=(tonumber(r.bpm) or 0)>0 and wave[(math.floor(k/3)-frame)%#wave+1] or 0; R(x+6+k,y+hh-8-d,3,1,rr,gg,bb) end
+    R(x+6,y+31,ww-12,2,36,52,65); R(x+6,y+31,(ww-12)*math.max(0,math.min(100,r.integrity))/100,2,rr,gg,bb); local wave={0,0,0,1,0,-2,5,-3,0,0,1,0}; for k=0,math.floor(ww-14),3 do local d=(tonumber(r.bpm) or 0)>0 and wave[(math.floor(k/3)-frame)%#wave+1] or 0; R(x+6+k,y+hh-8-d,3,1,rr,gg,bb) end
    else
     label('STANDBY',x+6,y+21,9); R(x+ww-17,y+18,9,14,45,65,78); R(x+ww-15,y+20,5,10,17,30,40); R(x+6,y+hh-7,ww-12,1,35,53,65); R(x+6+(frame+n*7)%math.max(1,math.floor(ww-18)),y+hh-7,5,1,65,90,105)
    end
@@ -202,6 +202,20 @@ local function draw()
   label('REDE CRIOGENICA  /  MONITORAMENTO CONTINUO',290,fy,10)
   R(790,fy+4,5,5,80,pulse,150)
 
+ end)
+ elseif page=='detail' and live[selected] then
+ local r=live[selected]
+ m.native(function(pw,ph,rect,txt,mark)
+  local sx,sy=pw/820,ph/243
+  local function R(x,y,w,h,a,b,c) rect(x*sx,y*sy,w*sx,h*sy,a,b,c) end
+  local function T(t,x,y,z,a,b,c) txt(tostring(t),x*sx,y*sy,z*sy,a or 210,b or 232,c or 245,true) end
+  R(0,0,820,38,12,24,36); mark(12*sx,7*sy,85*sx); T('DOSSIER / PRESERVACAO',110,5,17); T('CAP '..r.capsule..'  /  ID '..r.id,110,23,10)
+  R(12,45,390,112,17,30,43); R(410,45,398,112,17,30,43)
+  T(r.name,22,50,22); T('MODELO: '..r.model,22,78,12); T('GERACAO: '..r.generation,22,94,12); T('FUNCAO: '..r.role,22,110,12); T('IMPLANTES: '..tostring(r.implants or '-'):sub(1,45),22,128,11)
+  T(r.state,422,50,15,110,220,200); T(r.temp..' C',422,72,20); T(r.bpm..' BPM',600,72,20)
+  for j,v in ipairs({{'INTEGRIDADE',r.integrity},{'ESTABILIDADE',r.stability}}) do local y=100+(j-1)*25; T(v[1]..' '..v[2]..'%',422,y,11); R(560,y+3,230,5,40,58,70); R(560,y+3,230*math.max(0,math.min(100,v[2]))/100,5,80,190,175) end
+  R(12,164,796,48,17,30,43); T('OBSERVACOES / '..tostring(r.notes or ''):sub(1,100),22,170,12); T('HISTORICO / '..tostring(r.history or '-'):sub(1,100),22,188,11)
+  local fy=(H-4)*243/H; R(8,fy-2,108,15,25,45,55); T('< PAINEL',12,fy,11)
  end)
  else m.resetNative() end
  m.flush()
@@ -237,10 +251,13 @@ local function edit(old)
   for _,v in ipairs(db) do if v~=old and tonumber(v.capsule)==r.capsule then valid=false end end
   if valid then break end; header('Capsula invalida ou ocupada'); sleep(1)
  until false
- r.notes=ask('Observacoes',old.notes); if not old.state then apply(r,intrusion and 'CRITICA' or 'CRIOGENIA') end; return r
+ r.implants=ask('Implantes / modificacoes',old.implants or ''); r.history=ask('Historico clinico',old.history or ''); r.notes=ask('Observacoes',old.notes); if not old.state then apply(r,intrusion and 'CRITICA' or 'CRIOGENIA') end; return r
 end
 local function choose()
- local items={}; for i,r in ipairs(db) do items[i]=r.id..' / '..r.name end; items[#items+1]='Voltar'; local i=menu('Selecionar registro',items); if i and db[i] then return i end
+ local query=ask('Buscar registro / ENTER lista todos',''):lower()
+ local items,indices={},{}
+ for i,r in ipairs(db) do if query=='' or (r.id..' '..r.name..' '..r.capsule):lower():find(query,1,true) then items[#items+1]=r.id..' / '..r.name..' / CAP '..r.capsule; indices[#items]=i end end
+ items[#items+1]='Voltar'; local i=menu('Selecionar registro',items); return indices[i or 0]
 end
 
 local linkfile='replikas_monitors.db'
@@ -714,11 +731,22 @@ local function drawMinis(live)
    mid(h-2,tostring(r.temp)..' C'); mid(h-1,tostring(r.bpm)..' BPM'); mid(h,'EST '..r.stability..'%')
    end
    render(); a.native(function(pw,ph,rect,txt,mark)
-    local sx,sy=pw/164,ph/81; local function T(t,x,y,z) txt(t,x*sx,y*sy,z*math.min(sx,sy),185,230,245,true) end; rect(0,0,pw,2*sy,75,150,170); rect(0,79*sy,pw,2*sy,40,85,100)
-    mark(5*sx,3*sy,65*sx); T(cap and string.format('CAP %02d',cap) or 'SEM VINCULO',78,3,12)
+    local sx,sy=pw/164,ph/81
+    local rr,gg,bb=95,190,215
+    if r and r.state=='CRITICA' then rr,gg,bb=245,80,80 elseif r and r.state=='INSTAVEL' then rr,gg,bb=240,170,70 end
+    local function R(x,y,w,h,a,b,c) rect(x*sx,y*sy,w*sx,h*sy,a,b,c) end
+    local function T(t,x,y,z) txt(tostring(t),x*sx,y*sy,z*math.min(sx,sy),185,230,245,true) end
+    R(0,0,164,20,15,29,42); R(0,0,164,2,rr,gg,bb); mark(5*sx,3*sy,65*sx); T(cap and string.format('CAP %02d',cap) or 'SEM VINCULO',82,3,12)
     if flash[n] and flash[n]>os.epoch('utc') then T(n,5,30,13); return end
-    T(r and tostring(r.name):sub(1,18) or 'CAPSULA VAZIA',5,24,15)
-    if r then T(r.temp..' C / '..r.bpm..' BPM',5,43,12); local wave={0,0,2,0,-4,9,-5,0}; for j=0,29 do local d=wave[(j-frame)%8+1]; rect((5+j*5)*sx,(65-d)*sy,4*sx,2*sy,95,220,185) end else T('STANDBY',5,49,12); rect(135*sx,27*sy,19*sx,44*sy,48,78,90); rect(138*sx,30*sy,13*sx,38*sy,12,23,32); rect(140*sx,57*sy,9*sx,9*sy,65,125,145) end
+    R(4,23,113,54,16,29,40); R(121,23,39,54,20,37,49); R(126,27,29,46,rr,gg,bb); R(128,29,25,42,9,19,29)
+    if r then
+     T(tostring(r.name):sub(1,15),7,25,13); T(r.state,7,39,10); T(r.temp..' C / '..r.bpm..' BPM',7,50,10)
+     local wave={0,0,2,0,-4,7,-4,0}; for j=0,24 do local d=r.bpm>0 and wave[(j-frame)%8+1] or 0; R(7+j*4,67-d,3,1,rr,gg,bb) end
+     R(138,33,6,7,rr,gg,bb); R(135,42,12,13,rr,gg,bb); R(136,56,4,10,rr,gg,bb); R(142,56,4,10,rr,gg,bb)
+    else
+     T('CAPSULA VAZIA',7,29,12); T('STANDBY',7,46,11); R(8,67,102,1,45,70,85); R(8+(frame*3)%94,66,8,2,rr,gg,bb); R(131,61,19,6,45,85,105)
+    end
+    R(0,79,164,2,rr,gg,bb)
    end); for y,row in ipairs(rows) do local key=row[1]..row[2]; if cache.rows[y]~=key then a.setCursorPos(1,y); a.blit(row[1],row[2],string.rep(colors.toBlit(bg),w)); cache.rows[y]=key end end; a.flush()
   end); if not ok then gpuLog(n,'mini',err); miniCache[n]=nil; miniGPU[n]=nil end
  end
@@ -726,7 +754,7 @@ end
 
 local function admin()
  while true do
-  local c=menu('ADMINISTRACAO | '..#db..' registros',{'Cadastrar Replika','Gerenciar registro','Consultar registros','Testar NEXUS','Ativar invasao','Encerrar invasao','Restaurar todas as capsulas','Gerenciar monitores','Infraestrutura'})
+  local c=menu('CONTROLE | '..#db..'/22 ocupadas | '..(intrusion and 'ALERTA' or 'NORMAL'),{'Cadastrar Replika','Gerenciar registro','Consultar registros','Testar NEXUS','Ativar invasao','Encerrar invasao','Restaurar todas as capsulas','Gerenciar monitores','Infraestrutura'})
   if c==1 then db[#db+1]=edit(); save()
   elseif c==2 then local i=choose(); if i then local r=db[i]; local action=menu(r.name..' / '..r.state,{'Editar ficha','Alterar estado criogenico','Restaurar criogenia','Remover registro','Voltar'}); if action==1 then db[i]=edit(r); save() elseif action==2 then local st=menu('Estado criogenico',states); if st then apply(r,states[st]); if intrusion then apply(r,'CRITICA') end; save() end elseif action==3 and not intrusion then apply(r,'CRIOGENIA'); save() elseif action==4 and menu('Confirmar exclusao?',{'Cancelar','Remover definitivamente'})==2 then table.remove(db,i); page='list'; save() end end
   elseif c==3 then local i=choose(); if i then selected=i; page='detail' end
@@ -759,4 +787,17 @@ local function hubLink()
  if p.op=='ping' then rednet.send(67,{op='ack',status='RECEIVER READY'},'korps_deploy')
  elseif p.op=='deploy' or p.op=='restore' then rednet.send(67,{op='ack',status='STOP REPLIKAS AND RUN korps_receiver'},'korps_deploy') end end end
 end
+local function bootVisual()
+ for step=1,4 do
+  m.native(function(pw,ph,rect,txt,mark)
+   mark(pw*.32,ph*.18,pw*.36)
+   txt('REPLIKAS / PRESERVACAO CRIOGENICA',pw*.22,ph*.53,ph*.055,185,230,245,true)
+   local stages={'INICIALIZANDO INTERFACE','CARREGANDO REGISTROS','PREPARANDO 22 CAPSULAS','INICIANDO TELEMETRIA'}
+   txt(stages[step],pw*.22,ph*.68,ph*.045,120,195,220,true)
+   rect(pw*.22,ph*.82,pw*.56,ph*.025,35,55,70); rect(pw*.22,ph*.82,pw*.56*step/4,ph*.025,95,190,215)
+  end)
+  sleep(.45)
+ end
+end
+local bootOk,bootErr=pcall(bootVisual); if not bootOk then gpuLog(MAIN,'boot',bootErr) end
 parallel.waitForAny(admin,display,network,hubLink)
