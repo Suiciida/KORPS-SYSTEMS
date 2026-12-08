@@ -81,36 +81,56 @@ local G=(function()
     local pw,ph=info.pixelWidth,info.pixelHeight
     local function rect(x,y,w,h,r,g,b) gpu.fillRect(id,math.floor(x),math.floor(y),math.max(1,math.floor(w)),math.max(1,math.floor(h)),r,g,b) end
     local function txt(t,x,y,size,r,g,b,bold,maxw,maxh)
-     -- Render horizontally compensated glyphs using the existing rectangle primitive.
-     local s=tostring(t):upper(); local scale=math.max(.65,size/13*.78)
+     -- Area coverage resampling preserves thin strokes even below one source pixel.
+     local s=tostring(t):upper()
      local stretch=pw/ph/(n=='back' and 5/3 or 1)
-     local units=0
-     for j=1,#s do
-      local code=s:byte(j); local rows=glyphs[code] or glyphs[63]; local width=code==32 and 4 or 0
-      for yy=1,13 do local mask=rows[yy] or 0; for k=0,9 do if bit32.band(mask,2^k)~=0 then width=math.max(width,k+1) end end end
-      units=units+width+1
-     end
-     local available=math.max(0,math.min(pw-x-1,maxw or pw-x-1))
-     if units==0 or available<1 then return end
-     scale=math.min(scale,available/(units*stretch),math.max(0,math.min(ph-y-1,maxh or ph-y-1))/13)
-     if scale<=0 then return end
-     local dx=scale*stretch; local dy=scale
-     local xx=x
+     local chars,units={},0
      for j=1,#s do
       local code=s:byte(j); local rows=glyphs[code] or glyphs[63]
-      local width=code==32 and 4 or 0
-      for yy=1,13 do local mask=rows[yy] or 0; local k=0
-       while k<10 do
-        if bit32.band(mask,2^k)~=0 then local start=k; repeat k=k+1 until k>=10 or bit32.band(mask,2^k)==0
-         width=math.max(width,k); if xx+k*dx<=pw and y+yy*dy<=ph then
-          local x1=math.floor(xx+start*dx+.5); local x2=math.floor(xx+k*dx+.5)
-          local y1=math.floor(y+(yy-1)*dy+.5); local y2=math.floor(y+yy*dy+.5)
-          if x2>x1 and y2>y1 then rect(x1,y1,x2-x1,y2-y1,r or 225,g or 239,b or 245) end
+      local lo,hi=10,-1
+      for yy=1,13 do for k=0,9 do if bit32.band(rows[yy] or 0,2^k)~=0 then lo=math.min(lo,k); hi=math.max(hi,k) end end end
+      if hi<lo then lo=0; hi=3 end
+      chars[#chars+1]={rows=rows,lo=lo,width=hi-lo+1,offset=units}; units=units+hi-lo+2
+     end
+     local available=math.floor(math.min(pw-x-1,maxw or pw-x-1))
+     local height=math.floor(math.min(ph-y-1,maxh or ph-y-1))
+     if units==0 or available<1 or height<1 then return end
+     local scale=math.min(math.max(.65,size/13*.78),available/(units*stretch),height/13)
+     local dx,dy=scale*stretch,scale
+     if dx<=0 or dy<=0 then return end
+     local ox,oy=math.floor(x),math.floor(y)
+     local coverage={}
+     for _,ch in ipairs(chars) do
+      for yy=1,13 do
+       local mask=ch.rows[yy] or 0
+       for k=0,ch.width-1 do
+        if bit32.band(mask,2^(k+ch.lo))~=0 then
+         local x1=(ch.offset+k)*dx; local x2=x1+dx
+         local y1=(yy-1)*dy; local y2=y1+dy
+         for py=math.floor(y1),math.ceil(y2)-1 do
+          if py>=0 and py<height then
+           local row=coverage[py] or {}; coverage[py]=row
+           for px=math.floor(x1),math.ceil(x2)-1 do
+            if px>=0 and px<available then
+             local area=math.max(0,math.min(px+1,x2)-math.max(px,x1))*math.max(0,math.min(py+1,y2)-math.max(py,y1))
+             row[px]=(row[px] or 0)+area
+            end
+           end
+          end
          end
-        else k=k+1 end
+        end
        end
       end
-      xx=xx+(width+1)*dx; if xx>=pw then break end
+     end
+     local threshold=math.min(.32,dx*dy*.42)
+     for py,row in pairs(coverage) do
+      local px=0; local limit=math.min(available,math.ceil(units*dx))
+      while px<limit do
+       if (row[px] or 0)>=threshold then
+        local start=px; repeat px=px+1 until px>=limit or (row[px] or 0)<threshold
+        rect(ox+start,oy+py,px-start,1,r or 225,g or 239,b or 245)
+       else px=px+1 end
+      end
      end
     end
     local function mark(x,y,w)
