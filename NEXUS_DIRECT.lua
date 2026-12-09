@@ -509,10 +509,7 @@ local function repairScreen(s)
  button(s,2,h-4,w-2,'VOLTAR','FIX_BACK')
 end
 local function nexus(s,r)
- if r=='NEXUS' then
-  if not db.failure or db.elapsed>=600 then repairStep=0 end
-  if repairStep>0 then s.nativeSignature=nil; repairScreen(s); return end
- end
+
  if s.m.native then
   local v=values(); local alert=db.failure; local rr,gg,bb=95,190,215; if alert then rr,gg,bb=245,65,65 end
   local progress=alert and math.max(0,math.min(1,(db.elapsed or 0)/600)) or 0
@@ -523,7 +520,6 @@ local function nexus(s,r)
    local w,h=s.m.getSize(); s.pixelButtons={{x=650,y=8,w=138,h=36,action='HOME'}}
    for y=1,math.max(1,math.ceil(44*h/400)) do s.buttons[#s.buttons+1]={x=math.floor(650*w/800)+1,y=y,w=math.ceil(138*w/800),action='HOME'} end
   end
-  if r=='NEXUS' and alert and db.elapsed<600 then repairHit(s,24,298,270,32,'FIX_START') end
   local ok=s.m.native(function(R,T,L,tree)
    if full then
     R(0,0,800,400,8,14,20); R(0,0,800,52,15,29,42); R(0,0,800,3,rr,gg,bb); L(14,8,145); T('NEXUS / NX-001',190,12,22,rr,gg,bb); T('LIFE PRESERVATION',190,34,12,170,195,205)
@@ -538,7 +534,6 @@ local function nexus(s,r)
     T('AMOSTRA BIOLOGICA',36,278,12,170,195,205)
     T(string.format('BIO-SCAN / %d%%',math.ceil((1-progress)*100)),24,310,14,190,220,230)
    end
-   if r=='NEXUS' and alert and db.elapsed<600 then R(24,298,270,32,75,25,35); T('CORRIGIR FALHA',32,305,15,255,190,195) end
    R(24,330,270,5,35,52,65); R(24+math.floor(os.epoch('utc')/45)%230,330,40,5,rr,gg,bb)
    R(318,62,470,282,16,29,40); R(318,62,470,2,rr,gg,bb); T(string.format('TEMPERATURA  %.1f C',v[1]),332,72,22,rr,gg,bb)
    local labels={'INTEGRIDADE BIOLOGICA','ESTABILIDADE','FLUIDO CRIOGENICO','RAIZES','ATIVIDADE CELULAR'}
@@ -569,7 +564,6 @@ local function nexus(s,r)
   put(s,2,h-5,string.format('RESTANTE: %02d:%02d / %02d:%02d',math.floor(math.max(0,db.duration*(1-db.elapsed/600))/60),math.floor(math.max(0,db.duration*(1-db.elapsed/600))%60),math.floor(db.duration/60),math.floor(db.duration%60)),C.cyan)
  end
  center(s,h-3,'CRIOESTASE: '..statusName(),status)
- if r=='NEXUS' and db.failure and db.elapsed<600 then button(s,2,h-4,w-2,'CORRIGIR FALHA','FIX_START') end
  if r=='NEXUS' and db.failure and db.elapsed>=600 then emergency(s,w,h,v) end
 end
 local pages={'NEXUS','AEGIS','ARQUIVOS','PESSOAL','PESQUISAS','SISTEMA'}
@@ -798,7 +792,11 @@ local function dashboard(s,r)
     panel(16,76,768,58); accent(statusName(),30,82,23); label(string.format('TEMP %.1f C / BIO %d%%',v[1],v[2]),30,110,17)
     for i,p in ipairs(pages) do local x=16+((i-1)%3)*260; local y=145+math.floor((i-1)/3)*52; panel(x,y,248,44); accent(string.format('%02d',i),x+12,y+12,17); label(p,x+58,y+12,18) end
     panel(16,249,378,43); label('LEGACY ACCESS',32,261,19); panel(406,249,378,43); label('REPLIKAS / '..(tick-lastReply<30 and 'ONLINE' or 'OFFLINE'),422,261,17)
-    panel(16,303,768,65); accent('NEXUS PRESERVATION INITIATIVE',30,309,18); label('PRESERVAR / PROTEGER / SOBREVIVER',30,337,16)
+    if db.failure and db.elapsed<600 then
+     R(16,303,768,65,75,25,35); R(16,303,768,3,245,75,75); label('CORRIGIR FALHA',30,309,23); accent('INTERVENCAO MANUAL NECESSARIA',30,337,16)
+    else
+     panel(16,303,768,65); accent('NEXUS PRESERVATION INITIATIVE',30,309,18); label('PRESERVAR / PROTEGER / SOBREVIVER',30,337,16)
+    end
    elseif aegis then
     local labels={'BIOLOGIA','RAIZES','ESTABILIDADE'}; local vals={v[2],v[5],v[3]}
     for i,l in ipairs(labels) do local y=78+(i-1)*91; panel(16,y,768,80); label(l,32,y+9,24); accent(vals[i]..'%',610,y+9,27)
@@ -819,7 +817,7 @@ local function dashboard(s,r)
  end,not full)
  if ok then s.dashboardSignature=signature; if main then
   for i,p in ipairs(pages) do hit(10+((i-1)%3)*260,141+math.floor((i-1)/3)*52,260,52,p) end
-  hit(10,245,390,51,'PASSKEY'); hit(400,245,390,51,'REPLIKAS')
+  hit(10,245,390,51,'PASSKEY'); hit(400,245,390,51,'REPLIKAS'); if db.failure and db.elapsed<600 then hit(16,303,768,65,'FIX_START') end
  elseif aegis then
   for i,action in ipairs({'BIO','ROOT','STABILITY'}) do hit(8,73+(i-1)*91,784,90,action) end
  else
@@ -947,6 +945,10 @@ local function auxiliary(s,r)
  center(s,h-3,({'|','/','-','\\'})[tick%4+1]..' MONITORAMENTO ATIVO',C.lightGray)
 end
 local function terminal(s,r)
+ if r=='TERMINAL 02' then
+  if not db.failure or db.elapsed>=600 then repairStep=0 end
+  if repairStep>0 then s.dashboardSignature=nil; s.lastNativePage=nil; repairScreen(s); return end
+ end
  if s.page~='NEXUS' then s.lastNativePage=nil end
  if r=='TERMINAL 02' and s.page=='SISTEMA' and (not logged or os.clock()<loginUntil) then
   if not graphicalPage(s,r) then
@@ -972,7 +974,7 @@ local function terminal(s,r)
    for i,p in ipairs(pages) do button(s,2+((i-1)%3)*(cw+2),8+math.floor((i-1)/3)*2,cw,p,p) end
    button(s,2,12,w-2,'LEGACY ACCESS / PASS-KEY','PASSKEY')
    button(s,2,14,w-2,'REPLIKAS / '..(tick-lastReply<30 and 'ONLINE' or 'OFFLINE'),'REPLIKAS')
-   if h>=25 then put(s,2,16,'NEXUS PRESERVATION INITIATIVE',C.cyan); put(s,2,17,'PRESERVAR / PROTEGER / SOBREVIVER',C.lightGray) end
+   if db.failure and db.elapsed<600 then button(s,2,16,w-2,'CORRIGIR FALHA','FIX_START') elseif h>=25 then put(s,2,16,'NEXUS PRESERVATION INITIATIVE',C.cyan); put(s,2,17,'PRESERVAR / PROTEGER / SOBREVIVER',C.lightGray) end
    center(s,h-5,({'|','/','-','\\'})[tick%4+1]..' LINK ATIVO',C.lightGray)
    center(s,h-4,db.failure and 'A HUMANIDADE ESTA AMEACADA.' or 'A HUMANIDADE SOB NOSSA PROTECAO.',C.cyan)
    return
@@ -1184,9 +1186,9 @@ while true do
    for _,bt in ipairs(s.buttons) do if bt==chosen then
     s.dashboardSignature=nil
     local mode=tonumber(bt.action:match('^MODE(%d)$'))
-    if r=='NEXUS' then
+    if r=='TERMINAL 02' and bt.action:sub(1,4)=='FIX_' then
      if db.failure and db.elapsed<600 then
-      if bt.action=='FIX_START' then repairStep=1; repairFeedback=''; repairUntil=0
+      if bt.action=='FIX_START' and s.page=='HOME' then repairStep=1; repairFeedback=''; repairUntil=0
       elseif bt.action=='FIX_BACK' then repairStep=0
       elseif repairStep>0 and bt.action:match('^FIX_%d$') then
        if tonumber(bt.action:sub(5))==repairQuestions[repairStep][4+1] then
