@@ -379,6 +379,8 @@ db.elapsed=math.max(0,math.min(600,tonumber(db.elapsed) or 0))
 db.stage=math.max(1,math.min(6,math.floor(db.elapsed/120)+1))
 local function statusName() return db.failure and stages[db.stage or 1][8] or states[db.mode] end
 db.passkey=tostring(db.passkey or '731904')
+local loginEntry,loginDenied,loginUntil='',false,0
+local logged=false
 local unlocked=false
 local entry=''
 local denied=false
@@ -758,28 +760,81 @@ local function dashboard(s,r)
     for i,l in ipairs(labels) do local y=78+(i-1)*91; panel(16,y,768,80); label(l,32,y+9,24); accent(vals[i]..'%',610,y+9,27)
      for k=0,19 do local on=vals[i]>k*5; R(32+k*36,y+48,30,14,on and ar or 36,on and ag or 53,on and ab or 65) end
     end
-    accent(alert and 'PRESERVACAO EM RISCO' or 'PRESERVACAO ATIVA',30,354,23)
+    accent(alert and 'PRESERVACAO EM RISCO' or 'PRESERVACAO ATIVA',30,350,15)
    else
     for i,role in ipairs(roles) do local y=78+(i-1)*65; panel(16,y,768,55); local online=screens[role]~=nil
      R(32,y+19,16,16,online and 100 or 245,online and 224 or 75,online and 172 or 75)
      label(role,72,y+15,24); T(online and 'ONLINE' or 'OFFLINE',600,y+15,24,online and 100 or 245,online and 224 or 75,online and 172 or 75)
     end
-    accent(alert and 'ALERTA CRIOGENICO' or 'REDE OPERACIONAL',30,354,23)
+    accent(alert and 'ALERTA CRIOGENICO' or 'REDE OPERACIONAL',30,350,15)
    end
   end
   R(16,375,768,20,7,13,21)
-  label(db.failure and string.format('%s / %d%%',db.paused and 'PAUSADO' or 'CRIOESTASE',math.ceil(remaining*100)) or 'KORPS / LINK ATIVO',20,375,14)
+  if main then label('BLOQUEAR',610,375,14) end
   R(16,390,768,5,35,52,65); if remaining>0 then R(16,390,768*remaining,5,ar,ag,ab) end
  end,not full)
  if ok then s.dashboardSignature=signature; if main then
   for i,p in ipairs(pages) do hit(10+((i-1)%3)*260,141+math.floor((i-1)/3)*52,260,52,p) end
-  hit(10,245,390,51,'PASSKEY'); hit(400,245,390,51,'REPLIKAS')
+  hit(590,370,200,30,'LOGIN_LOCK'); hit(10,245,390,51,'PASSKEY'); hit(400,245,390,51,'REPLIKAS')
  elseif aegis then
   for i,action in ipairs({'BIO','ROOT','STABILITY'}) do hit(8,73+(i-1)*91,784,90,action) end
  else
   for i=1,#roles do hit(8,73+(i-1)*65,784,65,'LINK'..i) end
  end else s.dashboardSignature=nil; s.pixelButtons=nil end
  return ok
+end
+local function graphicalPage(s,r)
+ if not s.m.native then return false end
+ local p=s.page; local main=r=='TERMINAL 02'; local auth=main and (not logged or os.clock()<loginUntil)
+ if not auth and (p=='HOME' or p=='LEGACY' or p=='NEXUS' or p=='REPLIKAS') then return false end
+ local w,h=s.m.getSize(); s.buttons={}; s.pixelButtons={}
+ local function hit(x,y,bw,bh,a)
+  s.pixelButtons[#s.pixelButtons+1]={x=x,y=y,w=bw,h=bh,action=a}
+  for j=math.floor(y*h/400)+1,math.min(h,math.ceil((y+bh)*h/400)) do local l=math.floor(x*w/800)+1; s.buttons[#s.buttons+1]={x=l,y=j,w=math.ceil((x+bw)*w/800)-l+1,action=a} end
+ end
+ return s.m.native(function(R,T,L)
+  local now=os.clock(); local pulse=math.floor(35+25*math.sin(now*4))
+  local function txt(t,x,y,z) T(t,x,y,z or 15,220,235,242) end
+  local function cyan(t,x,y,z) T(t,x,y,z or 15,110,205,225) end
+  local function card(x,y,bw,bh) R(x,y,bw,bh,17,31,43); R(x,y,4,bh,75,145,165) end
+  local function btn(x,y,bw,bh,t,a,on) R(x,y,bw,bh,on and 35 or 22,on and 83 or 42,on and 96 or 55); txt(t,x+10,y+9,15); hit(x,y,bw,bh,a) end
+  R(0,0,800,400,7,13,21); R(0,0,800,58,20,35,48); L(14,10,145)
+  txt(auth and 'IDENTIFICACAO' or p,180,10,22); cyan(r,180,35)
+  R(0,58,800,3,80,145+pulse,165+pulse)
+  if auth then
+   card(14,75,300,280); cyan('ACESSO RESTRITO',26,90)
+   if logged then
+    txt('ACESSO AUTORIZADO',26,150); R(26,220,260,12,35,52,65); R(26,220,260*math.max(0,math.min(1,1-(loginUntil-now)/1.5)),12,100,205,225)
+   else
+    txt('CHAVE DE ACESSO',26,145)
+    txt(string.rep('*',#loginEntry)..string.rep('_',8-#loginEntry),26,185)
+    T(loginDenied and 'ACESSO NEGADO' or 'AGUARDANDO CHAVE',26,245,15,loginDenied and 245 or 100,loginDenied and 75 or 205,loginDenied and 75 or 225)
+    for i,k in ipairs({'1','2','3','4','5','6','7','8','9','DEL','0','OK'}) do btn(330+(i-1)%3*152,75+math.floor((i-1)/3)*70,140,60,k,'LOGIN_'..k,k=='OK') end
+   end
+  elseif not main then
+   local v=values()
+   if r=='TERMINAL 01' then
+    local n=p=='BIO' and v[2] or p=='ROOT' and v[5] or v[3]
+    card(16,80,768,245); cyan('NX-001 / TELEMETRIA',30,95); txt(n..'%',30,140,50)
+    for i=0,19 do local on=n>i*5; R(30+i*36,225,30,35,on and 80 or 30,on and 175 or 50,on and 195 or 65) end
+    cyan(db.failure and 'PRESERVACAO EM RISCO' or 'PRESERVACAO ATIVA',30,290)
+   else
+    local role=roles[tonumber(p:sub(5)) or 1] or roles[1]; local online=screens[role]~=nil
+    card(16,80,768,245); txt(role,30,105,24); T(online and 'ONLINE' or 'OFFLINE',30,170,40,online and 100 or 245,online and 224 or 75,online and 172 or 75)
+    R(30,255,730,3,45,75,85); R(30+math.floor(now*100)%690,250,40,12,100,205,225)
+   end
+  elseif p=='SISTEMA' then
+   card(14,72,350,265); cyan('REDE INTERNA',26,85)
+   for i,role in ipairs(roles) do txt(role,26,120+(i-1)*45); T(screens[role] and 'ON' or 'OFF',285,120+(i-1)*45,15,screens[role] and 100 or 245,screens[role] and 224 or 75,100) end
+   for i,st in ipairs(states) do btn(380,72+(i-1)*36,400,32,st,'MODE'..i,not db.failure and db.mode==i) end
+   if not db.intrusion then btn(380,258,400,36,'INICIAR FALHA','FAILURE'); btn(380,301,400,36,'RESTAURAR','RESTORE',true) end
+  else
+   local docs={AEGIS={'DIRETRIZ PRIMARIA','PROTEGER A NEXUS.','PRESERVAR A HUMANIDADE.','PRESERVACAO INTEGRAL.','PRIORIDADE: NX-001.','ESTADO: '..statusName()},ARQUIVOS={'ARQUIVO NX-001','A NEXUS E O CENTRO DE TUDO.','A KORPS EXISTE PARA PROTEGE-LA.','A ARVORE REPRESENTA A SALVACAO','DO MUNDO E DA HUMANIDADE.'},PESSOAL={'CADASTRO DE MEMBROS','NENHUM REGISTRO CADASTRADO.','NENHUM REGISTRO ADICIONAL.'},PESQUISAS={'PROJETO NX-001','PRESERVACAO CRIOGENICA DA NEXUS.','MONITORAMENTO CRIOGENICO.','CONTROLE CRIOGENICO CENTRAL.'}}
+   local lines=docs[p] or {p}; card(16,80,768,250); cyan(lines[1],30,95,22)
+   for i=2,#lines do txt(lines[i],30,140+(i-2)*34) end
+  end
+  if not auth then btn(16,350,768,36,'< VOLTAR','HOME') end
+ end)
 end
 local function auxiliary(s,r)
  if r=='TERMINAL 03' and db.intrusion then s.dashboardSignature=nil; s.page='HOME'; intrusion(s); return end
@@ -824,6 +879,7 @@ local function auxiliary(s,r)
 end
 local function terminal(s,r)
  if s.page~='NEXUS' then s.lastNativePage=nil end
+ if not (r=='TERMINAL 03' and db.intrusion) and graphicalPage(s,r) then s.dashboardSignature=nil; return end
  if r~='TERMINAL 02' then auxiliary(s,r); return end
  if s.page=='HOME' and dashboard(s,r) then return end
  s.dashboardSignature=nil
@@ -934,7 +990,7 @@ local selected=1
 local editing=false
 local buffer=''
 local notice=''
-local options={'RESTAURAR ESTABILIDADE','INICIAR INSTABILIDADE','DURACAO DA FALHA','PAUSAR / RETOMAR','REINICIAR DEGRADACAO','ATIVAR INVASAO / NEXUS','ENCERRAR INVASAO','ALTERAR PASS-KEY','BLOQUEAR SETOR INFERIOR','INVADIR REPLIKAS','INVASAO GERAL','ENCERRAR INVASAO REPLIKAS','EDITAR RELATORIO NERINE','EDITAR RELATORIO LIEBE','COORDENADAS N33-L23'}
+local options={'RESTAURAR ESTABILIDADE','INICIAR INSTABILIDADE','DURACAO DA FALHA','PAUSAR / RETOMAR','REINICIAR DEGRADACAO','ATIVAR INVASAO / NEXUS','ENCERRAR INVASAO','ALTERAR PASS-KEY','BLOQUEAR SETOR INFERIOR','INVADIR REPLIKAS','INVASAO GERAL','ENCERRAR INVASAO REPLIKAS','EDITAR RELATORIO NERINE','EDITAR RELATORIO LIEBE','COORDENADAS N33-L23','DEFINIR PIN CENTRAL'}
 local function panel()
  local w,h=term.getSize()
  term.setBackgroundColor(C.black); term.setTextColor(C.cyan); term.clear()
@@ -947,7 +1003,7 @@ local function panel()
  row(4,string.format('Duracao: %ds | Progresso: %d%%',db.duration,math.floor(db.elapsed/6)),C.lightGray)
  row(5,db.intrusion and 'INVASAO ATIVA // TERMINAL 03' or (db.paused and 'PROGRESSAO PAUSADA' or 'CONTROLE OPERACIONAL'),C.lightGray)
  local start=math.max(1,selected-8); for i=start,math.min(#options,start+8) do local t=options[i]; row(7+i-start,(selected==i and '> ' or '  ')..t,selected==i and C.black or C.cyan,selected==i and C.cyan or C.black) end
- row(16,editing and ((editing=='passkey' and 'Nova chave: ' or 'Segundos (10-86400): ')..buffer..'_') or 'W/S ou setas | ENTER | Clique',C.white)
+ row(16,editing and (((editing=='passkey' or editing=='loginpin') and 'Nova chave: ' or 'Segundos (10-86400): ')..buffer..'_') or 'W/S ou setas | ENTER | Clique',C.white)
  row(17,notice,C.lightGray)
  row(18,'Ctrl+T: sair | Rede fixa',C.gray)
  term.setBackgroundColor(C.black)
@@ -964,6 +1020,7 @@ local function activate()
  elseif selected==7 then db.intrusion=false; log('SEGURANCA: acesso local restabelecido.')
  elseif selected==8 then editing='passkey'; buffer=''; notice='Chave numerica de 4 a 8 digitos.'
  elseif selected==9 then access(false); if screens['TERMINAL 02'] then screens['TERMINAL 02'].page='HOME' end; log('ADMIN: setor inferior bloqueado.')
+ elseif selected==16 then editing='loginpin'; buffer=''; notice='Defina PIN central de 4 a 8 digitos.'
  elseif selected>=13 and selected<=15 then
   local path=selected<=14 and legacyFiles[selected-12] or 'legacy_coord_n33_l23.txt'; if not fs.exists(path) then local f=fs.open(path,'w'); if f then f.close() end end
   term.setBackgroundColor(C.black); term.setTextColor(C.white); term.clear(); term.setCursorPos(1,1); shell.run('edit',path); notice='Relatorio atualizado.'
@@ -1002,11 +1059,12 @@ while true do
   if b.kind=='snapshot' and type(b.records)=='table' then remote=b; lastReply=tick; save('replikas_cache.db',remote)
   elseif b.kind=='ack' and pending and b.id==pending then pending=nil; notice='REPLIKAS: comando confirmado.' end
  elseif e=='char' and editing then
-  if a:match('^%d$') and #buffer<(editing=='passkey' and 8 or 5) then buffer=buffer..a end; panel()
+  if a:match('^%d$') and #buffer<((editing=='passkey' or editing=='loginpin') and 8 or 5) then buffer=buffer..a end; panel()
  elseif e=='key' then
   if editing then
    if a==keys.backspace then buffer=buffer:sub(1,-2)
    elseif a==keys.escape then editing=false; notice='Edicao cancelada.'
+   elseif a==keys.enter and editing=='loginpin' then if #buffer>=4 then db.loginpin=buffer; editing=false; logged=false; loginEntry=''; access(false); if screens['TERMINAL 02'] then screens['TERMINAL 02'].page='HOME' end; save(DB,db); notice='PIN central atualizado.' else notice='Minimo 4 digitos.' end
    elseif a==keys.enter and editing=='passkey' then if #buffer>=4 then db.passkey=buffer; editing=false; access(false); notice='PASS-KEY atualizada.'; save(DB,db) else notice='Minimo 4 digitos.' end
    elseif a==keys.enter then local n=tonumber(buffer); if n and n>=10 and n<=86400 then db.duration=n; editing=false; notice='Duracao atualizada.'; log('ADMIN: duracao '..n..'s.'); render() else notice='Valor invalido.' end end
   elseif a==keys.up or a==keys.w then selected=(selected-2)%#options+1
@@ -1050,7 +1108,39 @@ while true do
    for _,bt in ipairs(s.buttons) do if bt==chosen then
     s.dashboardSignature=nil
     local mode=tonumber(bt.action:match('^MODE(%d)$'))
-    if r=='TERMINAL 02' and bt.action=='PASSKEY' then entry=''; denied=false; s.page='LEGACY'
+    if r=='TERMINAL 02' and bt.action:sub(1,6)=='LOGIN_' then
+     local k=bt.action:sub(7)
+     if k=='LOCK' then logged=false; loginEntry=''; access(false); s.page='HOME'
+     elseif not logged then if k=='DEL' then loginEntry=loginEntry:sub(1,-2); loginDenied=false elseif k=='OK' then if db.loginpin and loginEntry==db.loginpin then logged=true; loginUntil=os.clock()+1.5; s.page='HOME' else loginDenied=true end; loginEntry='' elseif k:match('^%d entry=''; denied=false; s.page='LEGACY'
+    elseif r=='TERMINAL 02' and bt.action:sub(1,3)=='PK_' then
+     local k=bt.action:sub(4)
+     if k=='BACK' then access(false); s.page='HOME'
+     elseif unlocked and k=='REPORT1' then legacyReport=1; legacyOffset=0
+     elseif unlocked and k=='REPORT2' then legacyReport=2; legacyOffset=0
+     elseif unlocked and k=='UP' then legacyOffset=math.max(0,legacyOffset-7)
+     elseif unlocked and k=='DOWN' then legacyOffset=legacyOffset+7
+     elseif unlocked and k=='CAPSULES' and legacyPhase=='REPORTS' then legacyPhase='CAPSULES'; legacyStart=os.clock()
+     elseif k=='DEL' then entry=entry:sub(1,-2); denied=false
+     elseif k=='OK' then if entry==db.passkey then access(true); log('LEGACY: setor inferior autorizado.') else entry=''; denied=true end
+     elseif k:match('^%d$') and #entry<8 then entry=entry..k; denied=false end
+    elseif bt.action=='FAILURE' and r=='TERMINAL 02' then db.failure=true; db.paused=false; db.elapsed=0; db.stage=1; db.mode=4; log('ALERTA VERMELHO: falha reiniciada.')
+    elseif bt.action=='RESTORE' and r=='TERMINAL 02' then db.failure=false; db.paused=false; db.elapsed=0; db.stage=1; db.mode=1; log('Crioestase restaurada.')
+    elseif mode then if r=='TERMINAL 02' and profiles[mode] then db.failure=false; db.paused=false; db.mode=mode; log('Estado: '..states[mode]) end
+    elseif bt.action=='RP_LIST' then remoteIndex=nil; s.offset=0
+    elseif bt.action:match('^RP_%d+$') then remoteIndex=tonumber(bt.action:sub(4)); s.offset=0
+    elseif bt.action=='REPLIKAS' then s.page='REPLIKAS'; remoteIndex=nil; s.offset=0
+    elseif bt.action=='NEXT' then s.offset=math.min(s.maxOffset or 0,s.offset+1)
+    elseif bt.action=='PREV' then s.offset=math.max(0,s.offset-1)
+    else s.page=bt.action; s.offset=0 end
+    break
+   end end
+  end end; render()
+  end
+ end
+end
+) and #loginEntry<8 then loginEntry=loginEntry..k; loginDenied=false end end
+    elseif r=='TERMINAL 02' and not logged then
+    elseif r=='TERMINAL 02' and bt.action=='PASSKEY' then entry=''; denied=false; s.page='LEGACY'
     elseif r=='TERMINAL 02' and bt.action:sub(1,3)=='PK_' then
      local k=bt.action:sub(4)
      if k=='BACK' then access(false); s.page='HOME'
