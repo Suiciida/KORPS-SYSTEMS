@@ -590,7 +590,7 @@ local function legacy(s)
     for i=1,7 do if lines[i+legacyOffset] then text(lines[i+legacyOffset],30,130+(i-1)*23,16) end end
     R(25,300,170,32,23,42,54); text('ANTERIOR',35,308,16); key(25,300,170,32,'PK_UP')
     R(205,300,170,32,23,42,54); text('PROXIMO',215,308,16); key(205,300,170,32,'PK_DOWN')
-    R(400,300,370,32,35,87,98); text('ACESSAR CAPSULAS',415,308,18); key(400,300,370,32,'PK_CAPSULES')
+    R(400,300,370,32,35,87,98); text('Criostase N33-L23',415,308,18); key(400,300,370,32,'PK_CAPSULES')
    elseif recovery>0 then
     local f=math.max(0,math.min(1,1-recovery/20))
     panel(40,85,720,245); accent('ACESSO VALIDADO',64,110,30)
