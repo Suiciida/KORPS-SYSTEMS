@@ -33,7 +33,7 @@ local function eye(x,kind)
  return line(x,-34,x+1,-23,5)
 end
 local function mouth(kind)
- if kind=="tongue" then return path({{-30,4},{-20,22},{-9,26},{-8,40},{-3,47},{5,48},{12,43},{15,25},{24,18},{30,3},{10,8},{-10,8},{-30,4}},3) end
+ if kind=="tongue" then return path({{-30,4},{-24,13},{-17,20},{-9,25},{0,27},{7,26},{7,38},{10,43},{15,44},{20,40},{22,32},{22,19},{26,12},{30,3}},3) end
  if kind=="open" or kind=="laugh" then
  local p=curve({-31,4},{-17,40},{20,40},{31,3},3)
  local q=curve({31,3},{12,11},{-12,11},{-31,4},3)
