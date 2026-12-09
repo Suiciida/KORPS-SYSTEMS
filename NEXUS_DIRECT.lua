@@ -562,35 +562,38 @@ local function legacy(s)
   local signature=tostring(unlocked)..':'..tostring(recovery)..':'..entry..':'..tostring(denied)..':'..(unlocked and tostring(math.floor(os.clock()*4)) or '')
   local ok=s.m.native(function(R,T,L)
    local function text(t,x,y,z) T(t,x,y,z,205,225,235) end
+   local now=os.clock(); local pulse=math.floor(35+25*(1+math.sin(now*4)))
+   local function tile(x,y,w,h,label,action,active) R(x,y,w,h,active and 35 or 20,active and 87 or 40,active and 98 or 54); R(x,y+h-3,w,3,90,174,195); text(label,x+10,y+8,15); key(x,y,w,h,action) end
    local function accent(t,x,y,z) T(t,x,y,z,105,205,225) end
    local function panel(x,y,w,h) R(x,y,w,h,17,31,43); R(x,y,3,h,90,174,195) end
    R(0,0,800,400,7,13,21); R(0,0,800,58,20,35,48); R(0,0,800,3,105,205,225)
-   L(14,10,160); text('LEGACY ACCESS',205,9,27); accent('KORPS / SETOR INFERIOR',205,38,15)
+   L(14,10,160); text('LEGACY ACCESS',205,9,23); accent('SETOR INFERIOR',205,38,15); R(760,18,12,12,65,130+pulse,160+pulse)
    if not unlocked then
     panel(14,70,300,265); accent('ACESSO RESTRITO',28,84,21)
-    R(112,119,100,72,38,65,79); R(122,129,80,52,7,13,21)
+    R(112,119,100,72,38,65,79); R(35,119,3,110,55,100+pulse,130+pulse); R(122,129,80,52,7,13,21)
     R(100,161,124,70,78,158,179); R(154,181,16,29,7,13,21)
     text('PASS-KEY',28,248,18)
-    for i=1,8 do R(28+(i-1)*33,275,25,26,36,55,68); if i<=#entry then R(35+(i-1)*33,282,11,12,105,205,225) end end
+    for i=1,8 do R(28+(i-1)*33,275,25,26,36,55,68); if i<=#entry then R(35+(i-1)*33,282,11,12,105,205,225) elseif i==#entry+1 then R(31+(i-1)*33,297,19,2,55,100+pulse,130+pulse) end end
     T(denied and 'ACESSO NEGADO' or 'AGUARDANDO CHAVE',28,311,16,denied and 245 or 105,denied and 75 or 205,denied and 75 or 225)
     for i,k in ipairs({'1','2','3','4','5','6','7','8','9','DEL','0','OK'}) do
      local x=330+((i-1)%3)*152; local y=70+math.floor((i-1)/3)*66
      R(x,y,140,58,k=='OK' and 35 or 20,k=='OK' and 87 or 40,k=='OK' and 98 or 54)
      R(x,y+55,140,3,95,190,215)
      local t=k=='DEL' and 'APAGAR' or k=='OK' and 'OK' or k
-     text(t,x+math.max(10,70-#t*7),y+16,24); key(x,y,140,58,'PK_'..k)
+     text(t,x+math.max(10,70-#t*7),y+16,23); key(x,y,140,58,'PK_'..k)
     end
    elseif legacyPhase=='WELCOME' then
-    panel(30,90,740,230); accent('BEM-VINDO, ALEXANDRE,',65,135,32); text('VEIO VER ELES?',65,200,30)
-    text('IDENTIDADE AUTORIZADA',65,275,16)
+    panel(30,90,740,230); local f=math.min(1,(now-legacyStart)/5); local msg='BEM-VINDO, ALEXANDRE,'; local msg2='VEIO VER ELES?'; accent(msg:sub(1,math.floor(f*65)),65,135,16); if f>0.35 then text(msg2:sub(1,math.floor((f-0.35)*50)),65,200,23) end
+    text('IDENTIDADE AUTORIZADA',65,275,15); R(65,305,670*f,3,105,205,225)
    elseif legacyPhase=='REPORTS' then
     panel(14,70,772,270)
     for i,name in ipairs({'NERINE','LIEBE'}) do local x=25+(i-1)*380; R(x,80,365,36,i==legacyReport and 35 or 20,i==legacyReport and 87 or 40,i==legacyReport and 98 or 54); text(name,x+12,88,20); key(x,80,365,36,'PK_REPORT'..i) end
     local lines=reportLines(legacyReport); legacyOffset=math.max(0,math.min(legacyOffset,math.max(0,#lines-7)))
-    for i=1,7 do if lines[i+legacyOffset] then text(lines[i+legacyOffset],30,130+(i-1)*23,16) end end
+    for i=1,7 do if lines[i+legacyOffset] then if i%2==0 then R(24,125+(i-1)*23,730,22,20,36,48) end; text(lines[i+legacyOffset],30,130+(i-1)*23,15) end end
+    R(765,125,5,160,36,55,68); R(765,125+math.floor(130*legacyOffset/math.max(1,#lines-7)),5,30,105,205,225)
     R(25,300,170,32,23,42,54); text('ANTERIOR',35,308,16); key(25,300,170,32,'PK_UP')
     R(205,300,170,32,23,42,54); text('PROXIMO',215,308,16); key(205,300,170,32,'PK_DOWN')
-    R(400,300,370,32,35,87,98); text('Criostase N33-L23',415,308,18); key(400,300,370,32,'PK_CAPSULES')
+    R(400,300,370,32,35,87,98); text('Criostase N33-L23',415,308,15); key(400,300,370,32,'PK_CAPSULES')
    elseif recovery>0 then
     local f=math.max(0,math.min(1,1-recovery/20))
     panel(40,85,720,245); accent('ACESSO VALIDADO',64,110,30)
@@ -605,21 +608,21 @@ local function legacy(s)
     local progress=math.max(0,math.min(1,(elapsed-5)/20))
     for i,name in ipairs({'NERINE','LIEBE'}) do
      local x=14+(i-1)*392; local bpm=(i==1 and 48 or 36)+math.floor(math.sin(now/5+i)*2)
-     panel(x,70,380,265); accent(name,x+14,82,28)
-     T(awake and 'CRIOGENIA DESATIVADA' or thaw and 'DESCONGELANDO' or 'CRIOGENIA ESTAVEL',x+14,116,16,(awake or thaw) and 245 or 105,(awake or thaw) and 90 or 205,(awake or thaw) and 90 or 225)
-     text(awake and string.format('%02d BPM',bpm) or '-- BPM',x+14,145,32)
+     panel(x,70,380,265); accent(name,x+14,82,23); R(x+340,84,12,12,thaw and 245 or 65,thaw and pulse or 130+pulse,thaw and 55 or 160+pulse)
+     T(awake and 'CRIOGENIA DESATIVADA' or thaw and 'DESCONGELANDO' or 'CRIOGENIA ESTAVEL',x+14,116,15,(awake or thaw) and 245 or 105,(awake or thaw) and 90 or 205,(awake or thaw) and 90 or 225)
+     text(awake and string.format('%02d BPM',bpm) or '-- BPM',x+14,145,23)
      T(awake and 'ACORDADO / SINAL VITAL' or thaw and string.format('FALHA / %d%%',math.floor(progress*100)) or 'EM CRIOESTASE',x+14,181,15,awake and 100 or 205,awake and 224 or 175,awake and 172 or 175)
      R(x+12,205,356,112,8,20,28)
      for k=0,10 do R(x+12+k*35,205,1,112,24,45,56) end
      for k=0,5 do R(x+12,205+k*22,356,1,24,45,56) end
      local prev=260; local sweep=math.floor(now*32)%350
-     for j=0,174 do local p=(j+math.floor(now*8))%math.max(12,math.floor(480/bpm)); local yy=260+(awake and (p==2 and -8 or p==3 and -40 or p==4 and 35 or p==5 and -12 or 0) or 0)
-      R(x+14+j*2,math.min(prev,yy),2,math.abs(prev-yy)+2,100,224,172); prev=yy
+     for j=0,86 do local p=(j+math.floor(now*12))%math.max(12,math.floor(720/bpm)); local yy=260+(awake and (p==2 and -8 or p==3 and -40 or p==4 and 35 or p==5 and -12 or 0) or 0)
+      R(x+14+j*4,math.min(prev,yy),4,math.abs(prev-yy)+2,awake and 100 or 70,awake and 224 or 125,awake and 172 or 145); prev=yy
      end
-     R(x+14+sweep,205,2,112,105,205,225)
+     if thaw then R(x+14,307,350,8,45,38,42); R(x+14,307,math.max(1,350*progress),8,245,90,90) else R(x+14+sweep,205,3,112,105,205,225) end
     end
    end
-   R(14,350,772,36,23,42,54); text(unlocked and 'SAIR / BLOQUEAR ACESSO' or 'RETORNAR / CENTRAL COMMAND',28,359,19); key(14,350,772,36,'PK_BACK')
+   R(14,350,772,36,23,42,54); text(unlocked and 'SAIR / BLOQUEAR ACESSO' or 'RETORNAR / CENTRAL COMMAND',28,359,15); key(14,350,772,36,'PK_BACK')
   end)
   if ok then s.legacySignature=signature; return end
   if s.name and s.name:match('^cce_gpu_') then
