@@ -1118,7 +1118,15 @@ while true do
     if r=='TERMINAL 02' and bt.action:sub(1,6)=='LOGIN_' then
      local k=bt.action:sub(7)
      if k=='LOCK' then logged=false; loginEntry=''; access(false); s.page='HOME'
-     elseif not logged then if k=='DEL' then loginEntry=loginEntry:sub(1,-2); loginDenied=false elseif k=='OK' then if db.loginpin and loginEntry==db.loginpin then logged=true; loginUntil=os.clock()+1.5; s.page='HOME' else loginDenied=true end; loginEntry='' elseif k:match('^%d entry=''; denied=false; s.page='LEGACY'
+     elseif not logged then
+      if k=='DEL' then loginEntry=loginEntry:sub(1,-2); loginDenied=false
+      elseif k=='OK' then
+       if db.loginpin and loginEntry==db.loginpin then logged=true; loginUntil=os.clock()+1.5; s.page='HOME' else loginDenied=true end
+       loginEntry=''
+      elseif k:match('^%d$') and #loginEntry<8 then loginEntry=loginEntry..k; loginDenied=false end
+     end
+    elseif r=='TERMINAL 02' and not logged then
+    elseif r=='TERMINAL 02' and bt.action=='PASSKEY' then entry=''; denied=false; s.page='LEGACY'
     elseif r=='TERMINAL 02' and bt.action:sub(1,3)=='PK_' then
      local k=bt.action:sub(4)
      if k=='BACK' then access(false); s.page='HOME'
