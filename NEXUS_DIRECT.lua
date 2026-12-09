@@ -644,11 +644,15 @@ local function legacy(s)
       end
       if thaw then R(x+14,307,350,8,45,38,42); R(x+14,307,math.max(1,350*progress),8,rr,gg,bb)
       elseif awake then
-       R(x+12,285,356,32,17,31,43)
-       local f=fs.open(i==1 and 'legacy_coord_nerine.txt' or 'legacy_coord_liebe.txt','r'); local coord=f and f.readLine() or nil; if f then f.close() end
-       T(coord and coord~='' and coord or 'COORD. NAO CADASTRADA',x+14,294,15,100,224,172)
+       R(x+14+sweep,205,3,78,rr,gg,bb)
       else R(x+14+sweep,205,3,112,rr,gg,bb) end
      end
+    end
+    if awake then
+     R(14,285,772,50,17,39,43)
+     local f=fs.open('legacy_coord_n33_l23.txt','r'); local coord=f and f.readLine() or nil; if f then f.close() end
+     T('N33-L23 / LOCALIZACAO LIBERADA',28,290,15,100,224,172)
+     T(coord and coord~='' and coord or 'COORDENADAS NAO CADASTRADAS',28,313,15,205,225,235)
     end
    end
    R(14,350,772,36,23,42,54); text(unlocked and 'SAIR / BLOQUEAR ACESSO' or 'RETORNAR / CENTRAL COMMAND',28,359,15); key(14,350,772,36,'PK_BACK')
@@ -930,7 +934,7 @@ local selected=1
 local editing=false
 local buffer=''
 local notice=''
-local options={'RESTAURAR ESTABILIDADE','INICIAR INSTABILIDADE','DURACAO DA FALHA','PAUSAR / RETOMAR','REINICIAR DEGRADACAO','ATIVAR INVASAO / NEXUS','ENCERRAR INVASAO','ALTERAR PASS-KEY','BLOQUEAR SETOR INFERIOR','INVADIR REPLIKAS','INVASAO GERAL','ENCERRAR INVASAO REPLIKAS','EDITAR RELATORIO NERINE','EDITAR RELATORIO LIEBE','COORDENADAS NERINE','COORDENADAS LIEBE'}
+local options={'RESTAURAR ESTABILIDADE','INICIAR INSTABILIDADE','DURACAO DA FALHA','PAUSAR / RETOMAR','REINICIAR DEGRADACAO','ATIVAR INVASAO / NEXUS','ENCERRAR INVASAO','ALTERAR PASS-KEY','BLOQUEAR SETOR INFERIOR','INVADIR REPLIKAS','INVASAO GERAL','ENCERRAR INVASAO REPLIKAS','EDITAR RELATORIO NERINE','EDITAR RELATORIO LIEBE','COORDENADAS N33-L23'}
 local function panel()
  local w,h=term.getSize()
  term.setBackgroundColor(C.black); term.setTextColor(C.cyan); term.clear()
@@ -960,8 +964,8 @@ local function activate()
  elseif selected==7 then db.intrusion=false; log('SEGURANCA: acesso local restabelecido.')
  elseif selected==8 then editing='passkey'; buffer=''; notice='Chave numerica de 4 a 8 digitos.'
  elseif selected==9 then access(false); if screens['TERMINAL 02'] then screens['TERMINAL 02'].page='HOME' end; log('ADMIN: setor inferior bloqueado.')
- elseif selected>=13 and selected<=16 then
-  local path=selected<=14 and legacyFiles[selected-12] or (selected==15 and 'legacy_coord_nerine.txt' or 'legacy_coord_liebe.txt'); if not fs.exists(path) then local f=fs.open(path,'w'); if f then f.close() end end
+ elseif selected>=13 and selected<=15 then
+  local path=selected<=14 and legacyFiles[selected-12] or 'legacy_coord_n33_l23.txt'; if not fs.exists(path) then local f=fs.open(path,'w'); if f then f.close() end end
   term.setBackgroundColor(C.black); term.setTextColor(C.white); term.clear(); term.setCursorPos(1,1); shell.run('edit',path); notice='Relatorio atualizado.'
  elseif selected>=10 then
   if tick-lastReply>=30 then notice='REPLIKAS OFFLINE: comando nao enviado.' else
