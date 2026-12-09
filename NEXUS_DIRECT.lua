@@ -169,7 +169,7 @@ local G=(function()
  local renderStatus={}
  local function cceWrap(n)
   local g=assert(peripheral.wrap(n)); g.setSize(64); g.sync(); g.refreshSize()
-  local _,_,pw,ph=g.getSize()
+  local pw,ph=g.getSize()
   if not pw or pw<1 or not ph or ph<1 then error("CCE sem monitor: "..n) end
   local w,h=math.floor(pw/6),math.floor(ph/8)
   local q,rows,prev,pal={},{},{},{}
