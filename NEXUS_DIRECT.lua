@@ -545,6 +545,7 @@ local function legacy(s)
     s.buttons[#s.buttons+1]={x=l,y=j,w=z-l+1,action=action}
    end
   end
+  local signature=tostring(unlocked)..':'..tostring(recovery)..':'..entry..':'..tostring(denied)..':'..(unlocked and tostring(math.floor(os.clock()*4)) or '')
   local ok=s.m.native(function(R,T,L)
    local function text(t,x,y,z) T(t,x,y,z,205,225,235) end
    local function accent(t,x,y,z) T(t,x,y,z,105,205,225) end
@@ -591,7 +592,12 @@ local function legacy(s)
    end
    R(14,350,772,36,23,42,54); text(unlocked and 'SAIR / BLOQUEAR ACESSO' or 'RETORNAR / CENTRAL COMMAND',28,359,19); key(14,350,772,36,'PK_BACK')
   end)
-  if ok then return end
+  if ok then s.legacySignature=signature; return end
+  if s.name and s.name:match('^cce_gpu_') then
+   local f=fs.open('nexus_legacy_error.log','w'); if f then f.writeLine('LEGACY native failed: '..s.name); if fs.exists('nexus_cce_error.log') then local e=fs.open('nexus_cce_error.log','r'); if e then f.writeLine(e.readAll()); e.close() end end; f.close() end
+   s.m.native(function(R,T,L) R(0,0,800,400,8,14,20); T('LEGACY / ERRO GRAFICO',24,30,24,245,75,75); T('CONSULTE NEXUS_LEGACY_ERROR.LOG',24,90,16,205,225,235); R(14,350,772,36,23,42,54); T('RETORNAR',28,359,19,205,225,235); key(14,350,772,36,'PK_BACK') end)
+   return
+  end
  end
  local w,h=s.m.getSize(); s.buttons={}; s.pixelButtons=nil
  s.m.setPaletteColor(C.black,0x080e14); s.m.setPaletteColor(C.cyan,0xb9e6f4); s.m.setPaletteColor(C.gray,0x202d39); s.m.setPaletteColor(C.lightGray,0x789da9); s.m.setPaletteColor(C.blue,0x22566b)
