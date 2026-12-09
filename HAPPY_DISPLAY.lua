@@ -27,11 +27,13 @@ local function eye(x,kind)
  if kind=="wink" then return path({{x+9,-36},{x-8,-27},{x+9,-20}},3) end
  if kind=="wide" then return oval(x,-27,8,13,2.5) end
  if kind=="heart" then return path({{x,-17},{x-11,-29},{x-10,-36},{x-5,-39},{x,-34},{x+5,-39},{x+10,-36},{x+11,-29},{x,-17}},3) end
+ if kind=="spiral" then local p={} for i=0,64 do local a=i*.22;local r=i*.15;p[#p+1]={x+cos(a)*r,-27+sin(a)*r} end return path(p,2) end
  if kind=="cross" then return path({{x-8,-35},{x+8,-19},{x,-27},{x+8,-35},{x-8,-19}},3) end
  if kind=="angry" then local s=x<0 and 1 or -1;return line(x-6*s,-35,x+6*s,-23,5) end
  return line(x,-34,x+1,-23,5)
 end
 local function mouth(kind)
+ if kind=="tongue" then return path({{-30,4},{-20,22},{-9,26},{-8,40},{-3,47},{5,48},{12,43},{15,25},{24,18},{30,3},{10,8},{-10,8},{-30,4}},3) end
  if kind=="open" or kind=="laugh" then
  local p=curve({-31,4},{-17,40},{20,40},{31,3},3)
  local q=curve({31,3},{12,11},{-12,11},{-31,4},3)
@@ -68,7 +70,13 @@ local specs={
  {"guffaw","arc","arc","laugh",3},
  {"uneasy","wink","wink","wave",1},
  {"content","closed","closed","tiny",4},
- {"dizzy","cross","cross","wave",1}
+ {"dizzy","spiral","spiral","o",2},
+ {"angryTongue","angry","angry","tongue",2},
+ {"playfulTongue","normal","wink","tongue",4},
+ {"sillyTongue","arc","arc","tongue",3},
+ {"panic","wide","wide","yawn",1},
+ {"nausea","cross","cross","wave",1},
+ {"crying","closed","closed","sad",1}
 }
 local function resample(p,n)
  local lengths={0};local total=0
@@ -143,14 +151,17 @@ while true do
  local blink=clamp(1-abs(t-nextBlink)/.16,0,1)
  local a=1-math.exp(-dt*6);x=mix(x,tx,a);y=mix(y,ty,a)
  local laugh=(mood==3 or mood==17) and f or 0
- local angle=x*.004+sin(t*.8)*.025
+ local angle=x*.004+sin(t*.8)*.025+(mood==20 and sin(t*5)*.18*f or 0)
  local sx=1+laugh*.045*sin(t*15);local sy=1-laugh*.045*sin(t*15)
  local cx=W/2+x*S;local cy=H/2+(y+sin(t*1.5)*2+laugh*sin(t*15)*3)*S
  for k,p in ipairs(current) do
  local px,py
  for _,v in ipairs(p.points) do
  local X,Y=v[1],v[2]
- if k<=2 then Y=-27+(Y+27)*(1-blink*.94);X=X+x*.12 end
+ if k<=2 then
+ if mood==20 then local ex=k==1 and -27 or 27;local dx,dy=X-ex,Y+27;local spin=t*4;X=ex+dx*cos(spin)-dy*sin(spin);Y=-27+dx*sin(spin)+dy*cos(spin) end
+ Y=-27+(Y+27)*(1-blink*.94);X=X+x*.12 end
+ if k==3 and mood>=21 and mood<=23 and Y>25 then X=X+sin(t*8)*(Y-25)*.18;Y=Y+sin(t*5)*(Y-25)*.12 end
  if k==3 then Y=Y+laugh*sin(t*13)*math.max(0,Y-3)*.13 end
  X,Y=X*sx,Y*sy
  local xx=cx+(X*cos(angle)-Y*sin(angle))*S
@@ -159,5 +170,6 @@ while true do
  px,py=xx,yy
  end
  end
+ if mood==26 then for _,ex in ipairs({-27,27}) do local xx=cx+ex*S;local yy=cy-14*S;local d=(t*20)%35;segment(xx,yy,xx,yy+(12+d)*S,2*S) end end
  flush();sleep(.05)
 end
