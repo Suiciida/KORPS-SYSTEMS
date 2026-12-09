@@ -227,7 +227,7 @@ local G=(function()
     if not ok or not ev then return end
     if ev.type=='mouse_click' and (ev.button==0 or ev.button==1) and type(ev.x)=='number' and type(ev.y)=='number' then
      if ev.x>=0 and ev.x<info.pixelWidth and ev.y>=0 and ev.y<info.pixelHeight then
-      return math.floor(ev.x*w/info.pixelWidth)+1,math.floor(ev.y*h/info.pixelHeight)+1
+      return ev.x*800/info.pixelWidth,ev.y*400/info.pixelHeight
      end
     end
    end
@@ -325,7 +325,7 @@ local function button(s,x,y,w,label,action)
  s.buttons[#s.buttons+1]={x=x,y=y,w=w,action=action}
 end
 local function base(s,r,heading)
- local w,h=s.m.getSize(); s.buttons={}
+ local w,h=s.m.getSize(); s.buttons={}; s.pixelButtons=nil
  if db.failure then
   s.m.setPaletteColor(C.black,0x100505); s.m.setPaletteColor(C.gray,0x401515); s.m.setPaletteColor(C.cyan,0xff5555); s.m.setPaletteColor(C.blue,0x963434); s.m.setPaletteColor(C.lightGray,0xe2aaaa); s.m.setPaletteColor(C.red,0xff3333)
  else
@@ -407,7 +407,7 @@ local function nexus(s,r)
 end
 local pages={'NEXUS','AEGIS','ARQUIVOS','PESSOAL','PESQUISAS','SISTEMA'}
 local function intrusion(s)
- local w,h=s.m.getSize(); s.buttons={}
+ local w,h=s.m.getSize(); s.buttons={}; s.pixelButtons=nil
  s.m.setPaletteColor(C.black,0x100505); s.m.setPaletteColor(C.red,0xff3333)
  s.m.setBackgroundColor(C.black); s.m.clear()
  local function banner(y,t)
@@ -428,7 +428,7 @@ local function intrusion(s)
  center(s,h,'UNKNOWN SIGNAL // '..string.format('%04X',(tick*7919)%65536),C.red)
 end
 local function legacy(s)
- local w,h=s.m.getSize(); s.buttons={}
+ local w,h=s.m.getSize(); s.buttons={}; s.pixelButtons=nil
  s.m.setPaletteColor(C.black,0x080e14); s.m.setPaletteColor(C.cyan,0xb9e6f4); s.m.setPaletteColor(C.gray,0x202d39); s.m.setPaletteColor(C.lightGray,0x789da9); s.m.setPaletteColor(C.blue,0x22566b)
  s.m.setBackgroundColor(C.black); s.m.clear()
  local function band(x,y,bw,t,fg,bg)
@@ -491,8 +491,9 @@ local function dashboard(s,r)
  local signature=textutils.serialize({r,alert,statusName(),v[2],v[3],v[5],math.floor(v[1]*10),tick-lastReply<30,db.logs[1],db.intrusion,screens.NEXUS~=nil,screens['TERMINAL 01']~=nil,screens['TERMINAL 02']~=nil,screens['TERMINAL 03']~=nil})
  local full=s.dashboardSignature~=signature
  local w,h=s.m.getSize()
- s.buttons={}
+ s.buttons={}; s.pixelButtons={}
  local function hit(x,y,bw,bh,action)
+  s.pixelButtons[#s.pixelButtons+1]={x=x,y=y,w=bw,h=bh,action=action}
   local first=math.max(1,math.floor(x*w/800)+1)
   local last=math.min(w,math.ceil((x+bw)*w/800))
   local top=math.max(1,math.floor(y*h/400)+1)
@@ -531,7 +532,7 @@ local function dashboard(s,r)
   for i,action in ipairs({'BIO','ROOT','STABILITY'}) do hit(16,78+(i-1)*91,768,80,action) end
  else
   for i=1,#roles do hit(16,78+(i-1)*65,768,55,'LINK'..i) end
- end else s.dashboardSignature=nil end
+ end else s.dashboardSignature=nil; s.pixelButtons=nil end
  return ok
 end
 local function auxiliary(s,r)
@@ -739,6 +740,11 @@ while true do
   if e=='peripheral_detach' then for r,s in pairs(screens) do if s.name==a then screens[r]=nil end end end
   connect(); render()
  elseif e=='monitor_touch' or e=='nexus_gpu_touch' then
+  local px,py
+  if e=='nexus_gpu_touch' then
+   px,py=b,c
+   for _,s in pairs(screens) do if s.name==a then local w,h=s.m.getSize(); b=math.floor(px*w/800)+1; c=math.floor(py*h/400)+1; break end end
+  end
   local now=os.epoch('utc')
   local old=lastTouch[a]
   local duplicate=old and old.source~=e and now-old.time<250 and math.abs(old.x-b)<=2 and math.abs(old.y-c)<=2
@@ -749,6 +755,15 @@ while true do
    for _,bt in ipairs(s.buttons) do
     local dx=math.max(0,bt.x-b,b-(bt.x+bt.w-1)); local dy=math.abs(c-bt.y); local dist=dx+dy
     if dist<best then chosen=bt; best=dist end
+   end
+   if px and s.pixelButtons and s.page=='HOME' then
+    chosen=nil
+    for _,rect in ipairs(s.pixelButtons) do
+     if px>=rect.x and px<rect.x+rect.w and py>=rect.y and py<rect.y+rect.h then
+      for _,bt in ipairs(s.buttons) do if bt.action==rect.action then chosen=bt; break end end
+      break
+     end
+    end
    end
    for _,bt in ipairs(s.buttons) do if bt==chosen then
     s.dashboardSignature=nil
