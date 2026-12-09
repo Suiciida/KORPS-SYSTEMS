@@ -770,12 +770,12 @@ local function dashboard(s,r)
    end
   end
   R(16,375,768,20,7,13,21)
-  if main then label('BLOQUEAR',610,375,14) end
+  if main then label('LINK ATIVO',610,375,14) end
   R(16,390,768,5,35,52,65); if remaining>0 then R(16,390,768*remaining,5,ar,ag,ab) end
  end,not full)
  if ok then s.dashboardSignature=signature; if main then
   for i,p in ipairs(pages) do hit(10+((i-1)%3)*260,141+math.floor((i-1)/3)*52,260,52,p) end
-  hit(590,370,200,30,'LOGIN_LOCK'); hit(10,245,390,51,'PASSKEY'); hit(400,245,390,51,'REPLIKAS')
+  hit(10,245,390,51,'PASSKEY'); hit(400,245,390,51,'REPLIKAS')
  elseif aegis then
   for i,action in ipairs({'BIO','ROOT','STABILITY'}) do hit(8,73+(i-1)*91,784,90,action) end
  else
@@ -785,7 +785,7 @@ local function dashboard(s,r)
 end
 local function graphicalPage(s,r)
  if not s.m.native then return false end
- local p=s.page; local main=r=='TERMINAL 02'; local auth=main and (not logged or os.clock()<loginUntil)
+ local p=s.page; local main=r=='TERMINAL 02'; local auth=main and p=='SISTEMA' and (not logged or os.clock()<loginUntil)
  if not auth and (p=='HOME' or p=='LEGACY' or p=='NEXUS') then return false end
  local w,h=s.m.getSize(); s.buttons={}; s.pixelButtons={}
  local function hit(x,y,bw,bh,a)
@@ -858,7 +858,7 @@ local function graphicalPage(s,r)
    local lines=docs[p] or {p}; card(16,80,768,250); cyan(lines[1],30,95,22)
    for i=2,#lines do txt(lines[i],30,140+(i-2)*34) end
   end
-  if not auth then btn(16,350,768,36,'< VOLTAR','HOME') end
+  btn(16,365,768,30,'< VOLTAR','HOME')
  end)
 end
 local function auxiliary(s,r)
@@ -904,7 +904,7 @@ local function auxiliary(s,r)
 end
 local function terminal(s,r)
  if s.page~='NEXUS' then s.lastNativePage=nil end
- if r=='TERMINAL 02' and (not logged or os.clock()<loginUntil) then
+ if r=='TERMINAL 02' and s.page=='SISTEMA' and (not logged or os.clock()<loginUntil) then
   if not graphicalPage(s,r) then
    local w,h=base(s,r,'IDENTIFICACAO'); center(s,5,'ACESSO RESTRITO',C.cyan); center(s,7,string.rep('*',#loginEntry),C.white)
    for i,k in ipairs({'1','2','3','4','5','6','7','8','9','DEL','0','OK'}) do local bw=math.floor((w-4)/3); button(s,2+(i-1)%3*bw,9+math.floor((i-1)/3)*2,bw,k,'LOGIN_'..k) end
@@ -1022,7 +1022,7 @@ local selected=1
 local editing=false
 local buffer=''
 local notice=''
-local options={'RESTAURAR ESTABILIDADE','INICIAR INSTABILIDADE','DURACAO DA FALHA','PAUSAR / RETOMAR','REINICIAR DEGRADACAO','ATIVAR INVASAO / NEXUS','ENCERRAR INVASAO','ALTERAR PASS-KEY','BLOQUEAR SETOR INFERIOR','INVADIR REPLIKAS','INVASAO GERAL','ENCERRAR INVASAO REPLIKAS','EDITAR RELATORIO NERINE','EDITAR RELATORIO LIEBE','COORDENADAS N33-L23','DEFINIR PIN CENTRAL'}
+local options={'RESTAURAR ESTABILIDADE','INICIAR INSTABILIDADE','DURACAO DA FALHA','PAUSAR / RETOMAR','REINICIAR DEGRADACAO','ATIVAR INVASAO / NEXUS','ENCERRAR INVASAO','ALTERAR PASS-KEY','BLOQUEAR SETOR INFERIOR','INVADIR REPLIKAS','INVASAO GERAL','ENCERRAR INVASAO REPLIKAS','EDITAR RELATORIO NERINE','EDITAR RELATORIO LIEBE','COORDENADAS N33-L23','DEFINIR PIN SISTEMA'}
 local function panel()
  local w,h=term.getSize()
  term.setBackgroundColor(C.black); term.setTextColor(C.cyan); term.clear()
@@ -1052,7 +1052,7 @@ local function activate()
  elseif selected==7 then db.intrusion=false; log('SEGURANCA: acesso local restabelecido.')
  elseif selected==8 then editing='passkey'; buffer=''; notice='Chave numerica de 4 a 8 digitos.'
  elseif selected==9 then access(false); if screens['TERMINAL 02'] then screens['TERMINAL 02'].page='HOME' end; log('ADMIN: setor inferior bloqueado.')
- elseif selected==16 then editing='loginpin'; buffer=''; notice='Defina PIN central de 4 a 8 digitos.'
+ elseif selected==16 then editing='loginpin'; buffer=''; notice='Defina PIN do sistema de 4 a 8 digitos.'
  elseif selected>=13 and selected<=15 then
   local path=selected<=14 and legacyFiles[selected-12] or 'legacy_coord_n33_l23.txt'; if not fs.exists(path) then local f=fs.open(path,'w'); if f then f.close() end end
   term.setBackgroundColor(C.black); term.setTextColor(C.white); term.clear(); term.setCursorPos(1,1); shell.run('edit',path); notice='Relatorio atualizado.'
@@ -1096,7 +1096,7 @@ while true do
   if editing then
    if a==keys.backspace then buffer=buffer:sub(1,-2)
    elseif a==keys.escape then editing=false; notice='Edicao cancelada.'
-   elseif a==keys.enter and editing=='loginpin' then if #buffer>=4 then db.loginpin=buffer; editing=false; logged=false; loginEntry=''; access(false); if screens['TERMINAL 02'] then screens['TERMINAL 02'].page='HOME' end; save(DB,db); notice='PIN central atualizado.' else notice='Minimo 4 digitos.' end
+   elseif a==keys.enter and editing=='loginpin' then if #buffer>=4 then db.loginpin=buffer; editing=false; logged=false; loginEntry=''; access(false); if screens['TERMINAL 02'] then screens['TERMINAL 02'].page='HOME' end; save(DB,db); notice='PIN do sistema atualizado.' else notice='Minimo 4 digitos.' end
    elseif a==keys.enter and editing=='passkey' then if #buffer>=4 then db.passkey=buffer; editing=false; access(false); notice='PASS-KEY atualizada.'; save(DB,db) else notice='Minimo 4 digitos.' end
    elseif a==keys.enter then local n=tonumber(buffer); if n and n>=10 and n<=86400 then db.duration=n; editing=false; notice='Duracao atualizada.'; log('ADMIN: duracao '..n..'s.'); render() else notice='Valor invalido.' end end
   elseif a==keys.up or a==keys.w then selected=(selected-2)%#options+1
@@ -1143,14 +1143,15 @@ while true do
     if r=='TERMINAL 02' and bt.action:sub(1,6)=='LOGIN_' then
      local k=bt.action:sub(7)
      if k=='LOCK' then logged=false; loginEntry=''; access(false); s.page='HOME'
-     elseif not logged then
+     elseif s.page=='SISTEMA' and not logged then
       if k=='DEL' then loginEntry=loginEntry:sub(1,-2); loginDenied=false
       elseif k=='OK' then
-       if db.loginpin and loginEntry==db.loginpin then logged=true; loginUntil=os.clock()+1.5; s.page='HOME' else loginDenied=true end
+       if db.loginpin and loginEntry==db.loginpin then logged=true; loginUntil=os.clock()+1.5; s.page='SISTEMA' else loginDenied=true end
        loginEntry=''
       elseif k:match('^%d$') and #loginEntry<8 then loginEntry=loginEntry..k; loginDenied=false end
      end
-    elseif r=='TERMINAL 02' and not logged then
+    elseif r=='TERMINAL 02' and bt.action=='HOME' then logged=false; loginEntry=''; loginDenied=false; loginUntil=0; s.page='HOME'; s.offset=0
+    elseif r=='TERMINAL 02' and s.page=='SISTEMA' and (not logged or os.clock()<loginUntil) then
     elseif r=='TERMINAL 02' and bt.action=='PASSKEY' then entry=''; denied=false; s.page='LEGACY'
     elseif r=='TERMINAL 02' and bt.action:sub(1,3)=='PK_' then
      local k=bt.action:sub(4)
@@ -1163,9 +1164,9 @@ while true do
      elseif k=='DEL' then entry=entry:sub(1,-2); denied=false
      elseif k=='OK' then if entry==db.passkey then access(true); log('LEGACY: setor inferior autorizado.') else entry=''; denied=true end
      elseif k:match('^%d$') and #entry<8 then entry=entry..k; denied=false end
-    elseif bt.action=='FAILURE' and r=='TERMINAL 02' then db.failure=true; db.paused=false; db.elapsed=0; db.stage=1; db.mode=4; log('ALERTA VERMELHO: falha reiniciada.')
-    elseif bt.action=='RESTORE' and r=='TERMINAL 02' then db.failure=false; db.paused=false; db.elapsed=0; db.stage=1; db.mode=1; log('Crioestase restaurada.')
-    elseif mode then if r=='TERMINAL 02' and profiles[mode] then db.failure=false; db.paused=false; db.mode=mode; log('Estado: '..states[mode]) end
+    elseif bt.action=='FAILURE' and r=='TERMINAL 02' and s.page=='SISTEMA' and logged then db.failure=true; db.paused=false; db.elapsed=0; db.stage=1; db.mode=4; log('ALERTA VERMELHO: falha reiniciada.')
+    elseif bt.action=='RESTORE' and r=='TERMINAL 02' and s.page=='SISTEMA' and logged then db.failure=false; db.paused=false; db.elapsed=0; db.stage=1; db.mode=1; log('Crioestase restaurada.')
+    elseif mode then if r=='TERMINAL 02' and s.page=='SISTEMA' and logged and profiles[mode] then db.failure=false; db.paused=false; db.mode=mode; log('Estado: '..states[mode]) end
     elseif bt.action=='RP_LIST' then remoteIndex=nil; s.offset=0
     elseif bt.action:match('^RP_%d+$') then remoteIndex=tonumber(bt.action:sub(4)); s.offset=0
     elseif bt.action=='REPLIKAS' then s.page='REPLIKAS'; remoteIndex=nil; s.offset=0
