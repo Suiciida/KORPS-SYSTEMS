@@ -221,7 +221,12 @@ local G=(function()
      end
     end
     if not partial then rect(0,0,pw,ph,0x080e14) end
-    paint(R,T,L);g.sync()
+    local function tree(x,y,w,h,r,g,b,progress)
+     local tw=math.min(w,h*ph/pw*2*64/76); x=x+(w-tw)/2; w=tw
+     local cut=math.floor(76*math.max(0,math.min(1,progress or 0)))
+     for j=cut+1,76 do local row=treeMask[j]; for k=1,#row,2 do R(x+row[k]*w/64,y+(j-1)*h/76,row[k+1]*w/64,h/76,r,g,b) end end
+    end
+    paint(R,T,L,tree);g.sync()
    end)
    native=ok;if not ok then print(n..': '..tostring(err));prev={} end;return ok
   end
@@ -445,14 +450,20 @@ local function emergency(s,w,h,v)
  center(s,mid+3,string.format('TEMP %.1f C | INTEGRIDADE %d%%',v[1],v[2]),C.white)
 end
 local function nexus(s,r)
- if r=='NEXUS' and s.m.native then
+ if s.m.native then
   local v=values(); local alert=db.failure; local rr,gg,bb=95,190,215; if alert then rr,gg,bb=245,65,65 end
   local progress=alert and math.max(0,math.min(1,(db.elapsed or 0)/600)) or 0
   local signature=tostring(alert)..':'..statusName()..':'..math.floor(progress*76)
-  local full=s.nativeSignature~=signature
+  local full=r~='NEXUS' or s.nativeSignature~=signature
+  s.buttons={}; s.pixelButtons=nil
+  if r~='NEXUS' then
+   local w,h=s.m.getSize(); s.pixelButtons={{x=650,y=8,w=138,h=36,action='HOME'}}
+   for y=1,math.max(1,math.ceil(44*h/400)) do s.buttons[#s.buttons+1]={x=math.floor(650*w/800)+1,y=y,w=math.ceil(138*w/800),action='HOME'} end
+  end
   local ok=s.m.native(function(R,T,L,tree)
    if full then
     R(0,0,800,400,8,14,20); R(0,0,800,52,15,29,42); R(0,0,800,3,rr,gg,bb); L(14,8,145); T('NEXUS / NX-001',190,12,22,rr,gg,bb); T('LIFE PRESERVATION',190,34,12,170,195,205)
+    if r~='NEXUS' then R(650,8,138,36,35,52,65); T('VOLTAR',665,18,16,220,235,240) end
     R(12,62,294,282,16,29,40); R(12,62,294,2,rr,gg,bb); R(318,62,470,282,16,29,40)
     T('NX-001 / BIO-SCAN',24,72,16,190,220,230)
     R(24,98,270,198,10,21,30)
@@ -471,7 +482,7 @@ local function nexus(s,r)
    if alert then local remain=math.max(0,db.duration*(1-db.elapsed/600)); T(string.format('%02d:%02d',math.floor(remain/60),math.floor(remain)%60),650,351,22,rr,gg,bb) else T('PRESERVACAO ATIVA',490,355,15,rr,gg,bb) end
    R(24,379,752,3,35,52,65); R(24+(math.floor(os.epoch('utc')/30)%700),379,52,3,rr,gg,bb)
   end,not full)
-  if ok then s.nativeSignature=signature; return end; s.nativeSignature=nil
+  if ok then s.nativeSignature=signature; return end; s.nativeSignature=nil; s.pixelButtons=nil
  end
  local w,h=base(s,r,'NEXUS // LIFE PRESERVATION'); local v=values(); local status=db.mode>=4 and C.red or C.lime
  local x=math.floor(w*0.36)+1; local bw=w-x-1
@@ -705,7 +716,7 @@ local function terminal(s,r)
  if s.page=='HOME' and dashboard(s,r) then return end
  s.dashboardSignature=nil
  if r=='TERMINAL 02' and s.page=='LEGACY' then legacy(s); return end
- if s.page=='NEXUS' then nexus(s,r); button(s,1,4,10,'< VOLTAR','HOME'); return end
+ if s.page=='NEXUS' then nexus(s,r); if not s.pixelButtons then button(s,1,4,10,'< VOLTAR','HOME') end; return end
  local main=r=='TERMINAL 02'
  local w,h=base(s,r,s.page=='HOME' and (main and 'CENTRAL COMMAND // PRINCIPAL' or 'ESTACAO AUXILIAR') or s.page)
  if s.page=='HOME' then
