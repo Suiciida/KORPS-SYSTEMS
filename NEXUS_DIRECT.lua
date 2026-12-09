@@ -623,7 +623,7 @@ local function legacy(s)
     else
      for i,name in ipairs({'NERINE','LIEBE'}) do
       local x=14+(i-1)*392
-      local target=i==1 and 48 or 36
+      local target=i==1 and 48 or 72
       local bpm=math.max(1,math.floor(target*(0.25+0.75*strength)+math.sin(now*(revive and 3 or 0.4)+i)*(revive and 4*(1-strength) or 1)))
       local rr,gg,bb=105,205,225
       if danger then rr,gg,bb=245,75,85 elseif revive then rr,gg,bb=240,185,95 elseif awake then rr,gg,bb=100,224,172 end
@@ -637,7 +637,7 @@ local function legacy(s)
       for k=0,5 do R(x+12,205+k*22,356,1,24,45,56) end
       local prev=260; local sweep=math.floor(now*32)%350
       for j=0,86 do
-       local p=(j+math.floor(now*12))%math.max(12,math.floor(720/bpm))
+       local p=(j+math.floor(now*12))%math.max(6,math.floor(720/bpm))
        local wave=(p==2 and -8 or p==3 and -40 or p==4 and 35 or p==5 and -12 or 0)
        local yy=260+math.floor(wave*strength)
        R(x+14+j*4,math.min(prev,yy),4,math.abs(prev-yy)+2,rr,gg,bb); prev=yy
@@ -700,7 +700,7 @@ local function legacy(s)
  center(s,3,'SETOR CRIOGENICO SUBTERRANEO',C.cyan)
  local cw=math.floor((w-5)/2); local gy=math.floor(h*0.55); local gh=math.max(5,math.min(9,h-gy-7)); local now=os.clock()
  for i,name in ipairs({'NERINE','LIEBE'}) do
-  local x=2+(i-1)*(cw+2); local bpm=(i==1 and 48 or 36)+math.floor(math.sin(now/5+i)*2)
+  local x=2+(i-1)*(cw+2); local bpm=(i==1 and 48 or 72)+math.floor(math.sin(now/5+i)*2)
   band(x,5,cw,name,C.black,C.cyan)
   band(x,7,cw,'CRIOGENIA DESATIVADA',C.white,C.red)
   band(x,9,cw,string.format('%02d BPM',bpm),C.lime,C.gray)
