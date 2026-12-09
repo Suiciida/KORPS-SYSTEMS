@@ -204,6 +204,8 @@ local G=(function()
   q.clear=function() for j=1,h do rows[j]={string.rep(' ',w),string.rep(fg,w),string.rep(bg,w)} end end
   q.write=function(t) t=tostring(t); if rows[y] then local a=math.max(1,x);local b=math.min(w,x+#t-1);if b>=a then for i,v in ipairs({t,string.rep(fg,#t),string.rep(bg,#t)}) do rows[y][i]=rows[y][i]:sub(1,a-1)..v:sub(a-x+1,b-x+1)..rows[y][i]:sub(b+1) end end end;x=x+#t end
   local native=false
+  q.nativeStatus='idle'; q.nativeError=nil
+  q.beginFrame=function() native=false; q.nativeStatus='idle'; q.nativeError=nil end
   q.native=function(paint,partial)
    local ok,err=pcall(function()
     local function R(x,y,w,h,r,g,b) rect(x*pw/800,y*ph/400,math.max(1,w*pw/800),math.max(1,h*ph/400),col(r,g,b)) end
@@ -229,6 +231,7 @@ local G=(function()
     paint(R,T,L,tree);g.sync()
    end)
    native=ok
+   q.nativeStatus=ok and 'ok' or 'failed'; q.nativeError=not ok and tostring(err) or nil
    if not ok then
     local msg=n..': '..tostring(err)
     local f=fs.open('nexus_cce_error.log','w'); if f then f.writeLine(msg); f.close() end
@@ -238,6 +241,7 @@ local G=(function()
   end
   q.flush=function()
    if native then native=false;prev={};return end
+   if q.nativeStatus=='failed' then return end
    local changed=false
    for j,row in ipairs(rows) do local key=table.concat(row);if prev[j]~=key then
     local k=1;while k<=w do local b=row[3]:sub(k,k);local z=k;while z<w and row[3]:sub(z+1,z+1)==b do z=z+1 end;rect((k-1)*6,(j-1)*8,(z-k+1)*6,8,color(b));k=z+1 end
@@ -833,9 +837,36 @@ for frame=1,8 do
  for _,s in pairs(screens) do s.m.flush() end
  sleep(0.15)
 end
+local routeSnapshot=''
 local function render()
- local f=fs.open('nexus_route.log','w'); if f then for _,role in ipairs(roles) do local a=screens[role]; if a then f.writeLine(role..' '..a.name..' '..a.page..' native='..tostring(type(a.m.native))) end end; f.close() end
- for _,r in ipairs(roles) do local s=screens[r]; if s then local ok,err=pcall(function() if r=='NEXUS' then nexus(s,r) else terminal(s,r) end; s.m.flush() end); if not ok then print(r..': '..tostring(err)); screens[r]=nil end end end
+ local routes={}
+ for _,r in ipairs(roles) do
+  local s=screens[r]
+  if s then
+   local m=s.m
+   if m.beginFrame then m.beginFrame() end
+   local ok,err=pcall(function()
+    if r=='NEXUS' then nexus(s,r) else terminal(s,r) end
+    if m.beginFrame and m.nativeStatus~='ok' and (s.page=='HOME' or (r=='TERMINAL 02' and (s.page=='NEXUS' or s.page=='LEGACY'))) and not (r=='TERMINAL 03' and db.intrusion) then
+     local reason=m.nativeError or 'Native renderer not selected'
+     local f=fs.open('nexus_render_errors.log','a'); local signature=r..' '..s.page..' '..reason
+     if f then if s.lastRenderError~=signature then f.writeLine(signature) end; f.close() end
+     s.lastRenderError=signature
+     s.dashboardSignature=nil; s.nativeSignature=nil; s.lastNativePage=nil
+     m.native(function(R,T) R(0,0,800,400,8,14,20); T('KORPS / FALHA GRAFICA',20,24,24,245,75,75); T(s.page,20,80,20,205,225,235); T('NEXUS_RENDER_ERRORS.LOG',20,130,16,205,225,235) end)
+    else s.lastRenderError=nil end
+    m.flush()
+   end)
+   if not ok then
+    local msg=r..' '..s.page..' '..tostring(err)
+    if s.lastRenderError~=msg then local f=fs.open('nexus_render_errors.log','a'); if f then f.writeLine(msg); f.close() end end
+    s.lastRenderError=msg; s.dashboardSignature=nil; s.nativeSignature=nil; s.lastNativePage=nil
+   end
+   routes[#routes+1]=r..' '..s.name..' '..s.page..' native='..tostring(m.nativeStatus or type(m.native))
+  end
+ end
+ local snapshot=table.concat(routes,'\n')
+ if snapshot~=routeSnapshot then local f=fs.open('nexus_route.log','w'); if f then f.write(snapshot); f.close(); routeSnapshot=snapshot end end
 end
 render(); local timer=os.startTimer(0.15); local lastTick=os.epoch('utc')
 local selected=1
