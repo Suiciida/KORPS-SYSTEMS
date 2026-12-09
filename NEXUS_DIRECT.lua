@@ -472,13 +472,14 @@ local function emergency(s,w,h,v)
  center(s,mid+3,string.format('TEMP %.1f C | INTEGRIDADE %d%%',v[1],v[2]),C.white)
 end
 local repairStep,repairFeedback,repairUntil=0,'',0
+local repairSequence,repairSignal=1,0
 local repairQuestions={
- {'SINCRONIA TERMICA','COMPLETE A SEQUENCIA','2 / 4 / 8 / 16 / ?',{'24','32','30','64'},2},
- {'DECODIFICACAO HEX','A=41  B=42  C=43  D=44','42 41 44',{'BAD','DAB','ABC','CAB'},1},
- {'BALANCEAMENTO','TOTAL NECESSARIO: 100','CANAL A: 35 / B: 25 / C: ?',{'30','45','40','50'},3},
- {'ROTEAMENTO','A > C / C > B / B > D','QUAL A ROTA DE A A D?',{'ABCD','ADCB','ACDB','ACBD'},4},
- {'VALIDACAO BINARIA','PESOS: 8 / 4 / 2 / 1','CODIGO: 1011',{'11','13','9','10'},1},
- {'REINTEGRACAO','APLIQUE A ORDEM INVERSA','NX / 01 / BIO',{'01 BIO NX','BIO 01 NX','NX BIO 01','BIO NX 01'},2}
+ {'SINCRONIA TERMICA','DIFERENCAS: +3 / +6 / +9 / ...','4 / 7 / 13 / 22 / ?',{'31','34','36','40'},2},
+ {'DECODIFICACAO HEX','A=41 B=42 C=43 D=44 E=45','44 45 43 41 44 45',{'DECADE','DECADA','DEACDE','CADEDE'},1},
+ {'BALANCEAMENTO','A=2B / C=B+10 / TOTAL=90','DETERMINE O VALOR DE A',{'20','30','40','50'},3},
+ {'ROTEAMENTO','A>C / C>E / E>B / B>D','SELECIONE A ROTA COMPLETA',{'ACEBD','ACBED','AECBD','ABCDE'},1},
+ {'VALIDACAO BINARIA','PESOS: 32 16 8 4 2 1','101101 - 001011 (DECIMAL)',{'32','36','34','38'},3},
+ {'REINTEGRACAO','CLIQUE EM ORDEM INVERSA','NX / BIO / 33 / 23',{'NX','BIO','33','23'},{4,3,2,1}}
 }
 local function repairHit(s,x,y,w,h,a)
  local sw,sh=s.m.getSize()
@@ -499,7 +500,7 @@ local function repairScreen(s)
    for i=1,#repairQuestions do R(20+(i-1)*128,63,115,6,i<repairStep and 70 or 130,i<repairStep and 205 or 45,i<repairStep and 150 or 55) end
    R(20,82,760,124,28,20,30); red(q[1],32,92,20); txt(q[2],32,132,15); txt(q[3],32,165,15)
    for i,v in ipairs(q[4]) do local x=20+(i-1)%2*390; local y=220+math.floor((i-1)/2)*55; R(x,y,370,46,48,28,38); txt(v,x+15,y+12,18); hit(x,y,370,46,'FIX_'..i) end
-   red(now<repairUntil and repairFeedback or ('ETAPA '..repairStep..' / '..#repairQuestions),24,340,15)
+   red(type(q[5])=='table' and ('SEQUENCIA '..(repairSequence-1)..' / '..#q[5]) or (now<repairUntil and repairFeedback or ('ETAPA '..repairStep..' / '..#repairQuestions)),24,340,15)
    R(580,333,200,50,55,30,40); txt('VOLTAR',600,348,15); hit(580,333,200,50,'FIX_BACK')
   end)
   if ok then return end
@@ -507,6 +508,29 @@ local function repairScreen(s)
  local w,h=base(s,'NEXUS','RECUPERACAO'); put(s,2,5,q[1],C.red); put(s,2,7,q[2],C.white); put(s,2,9,q[3],C.white)
  for i,v in ipairs(q[4]) do button(s,2,10+i*2,w-2,v,'FIX_'..i) end
  button(s,2,h-4,w-2,'VOLTAR','FIX_BACK')
+end
+local function signalScreen(s)
+ s.buttons={}; s.pixelButtons={}
+ local t=os.clock()-repairSignal
+ local f=fs.open('legacy_coord_n33_l23.txt','r'); local coord=f and f.readLine() or nil; if f then f.close() end
+ if s.m.native then s.m.native(function(R,T,L)
+  R(0,0,800,400,7,13,21); L(14,10,140)
+  T('INTERCEPTACAO DE SINAL',180,15,20,110,205,225)
+  if t<5 then
+   T('BUSCANDO TRANSMISSAO',35,100,23,110,205,225)
+   for i=0,55 do local h=8+math.abs(math.sin(i*1.7+t*8))*85; R(35+i*13,220-h/2,6,h,65,160,185) end
+   R(35,310,730,8,30,50,65); R(35,310,730*math.min(1,t/5),8,100,205,225)
+  else
+   T('SINAL INTERCEPTADO',35,85,23,100,224,172)
+   T('FALHAS NO PROJETO N-33 L-23',35,135,20,245,85,95)
+   T('LOCALIZACAO RECUPERADA',35,185,15,110,205,225)
+   T(coord and coord~='' and coord or 'COORDENADA NAO CADASTRADA',35,215,15,225,235,240)
+   T('ACESSE O PAINEL LEGACY',35,270,23,110,205,225)
+   if t>=9 then R(35,330,730,48,25,65,75); T('RETORNAR AO CENTRAL COMMAND',50,345,15,225,235,240); repairHit(s,35,330,730,48,'FIX_DONE') end
+  end
+ end) else
+  local w,h=base(s,'TERMINAL 02','SINAL INTERCEPTADO'); put(s,2,5,'FALHAS NO PROJETO N-33 L-23',C.red); put(s,2,7,coord or 'COORDENADA NAO CADASTRADA',C.white); put(s,2,9,'ACESSE O PAINEL LEGACY',C.cyan); if t>=9 then button(s,2,h-4,w-2,'VOLTAR','FIX_DONE') end
+ end
 end
 local function nexus(s,r)
 
@@ -791,7 +815,7 @@ local function dashboard(s,r)
    if main then
     panel(16,76,768,58); accent(statusName(),30,82,23); label(string.format('TEMP %.1f C / BIO %d%%',v[1],v[2]),30,110,17)
     for i,p in ipairs(pages) do local x=16+((i-1)%3)*260; local y=145+math.floor((i-1)/3)*52; panel(x,y,248,44); accent(string.format('%02d',i),x+12,y+12,17); label(p,x+58,y+12,18) end
-    panel(16,249,378,43); label('LEGACY ACCESS',32,261,19); panel(406,249,378,43); label('REPLIKAS / '..(tick-lastReply<30 and 'ONLINE' or 'OFFLINE'),422,261,17)
+    if not db.failure and repairSignal==0 then panel(16,249,378,43); label('LEGACY ACCESS',32,261,19) else R(16,249,378,43,7,13,21) end; panel(406,249,378,43); label('REPLIKAS / '..(tick-lastReply<30 and 'ONLINE' or 'OFFLINE'),422,261,17)
     if db.failure and db.elapsed<600 then
      R(16,303,768,65,75,25,35); R(16,303,768,3,245,75,75); label('CORRIGIR FALHA',30,309,23); accent('INTERVENCAO MANUAL NECESSARIA',30,337,16)
     else
@@ -817,7 +841,7 @@ local function dashboard(s,r)
  end,not full)
  if ok then s.dashboardSignature=signature; if main then
   for i,p in ipairs(pages) do hit(10+((i-1)%3)*260,141+math.floor((i-1)/3)*52,260,52,p) end
-  hit(10,245,390,51,'PASSKEY'); hit(400,245,390,51,'REPLIKAS'); if db.failure and db.elapsed<600 then hit(16,303,768,65,'FIX_START') end
+  if not db.failure and repairSignal==0 then hit(10,245,390,51,'PASSKEY') end; hit(400,245,390,51,'REPLIKAS'); if db.failure and db.elapsed<600 then hit(16,303,768,65,'FIX_START') end
  elseif aegis then
   for i,action in ipairs({'BIO','ROOT','STABILITY'}) do hit(8,73+(i-1)*91,784,90,action) end
  else
@@ -946,6 +970,8 @@ local function auxiliary(s,r)
 end
 local function terminal(s,r)
  if r=='TERMINAL 02' then
+  if repairSignal>0 then s.dashboardSignature=nil; signalScreen(s); return end
+  if db.failure and s.page=='LEGACY' then access(false); s.page='HOME' end
   if not db.failure or db.elapsed>=600 then repairStep=0 end
   if repairStep>0 then s.dashboardSignature=nil; s.lastNativePage=nil; repairScreen(s); return end
  end
@@ -972,7 +998,7 @@ local function terminal(s,r)
    put(s,2,6,string.format('TEMP: %.1f C | INTEGRIDADE: %d%%',v[1],v[2]),C.cyan)
    local cw=math.floor((w-7)/3)
    for i,p in ipairs(pages) do button(s,2+((i-1)%3)*(cw+2),8+math.floor((i-1)/3)*2,cw,p,p) end
-   button(s,2,12,w-2,'LEGACY ACCESS / PASS-KEY','PASSKEY')
+   if not db.failure and repairSignal==0 then button(s,2,12,w-2,'LEGACY ACCESS / PASS-KEY','PASSKEY') end
    button(s,2,14,w-2,'REPLIKAS / '..(tick-lastReply<30 and 'ONLINE' or 'OFFLINE'),'REPLIKAS')
    if db.failure and db.elapsed<600 then button(s,2,16,w-2,'CORRIGIR FALHA','FIX_START') elseif h>=25 then put(s,2,16,'NEXUS PRESERVATION INITIATIVE',C.cyan); put(s,2,17,'PRESERVAR / PROTEGER / SOBREVIVER',C.lightGray) end
    center(s,h-5,({'|','/','-','\\'})[tick%4+1]..' LINK ATIVO',C.lightGray)
@@ -1187,14 +1213,24 @@ while true do
     s.dashboardSignature=nil
     local mode=tonumber(bt.action:match('^MODE(%d)$'))
     if r=='TERMINAL 02' and bt.action:sub(1,4)=='FIX_' then
-     if db.failure and db.elapsed<600 then
-      if bt.action=='FIX_START' and s.page=='HOME' then repairStep=1; repairFeedback=''; repairUntil=0
+     if bt.action=='FIX_DONE' and repairSignal>0 and os.clock()-repairSignal>=9 then repairSignal=0; s.page='HOME'; s.dashboardSignature=nil
+     elseif db.failure and db.elapsed<600 then
+      if bt.action=='FIX_START' and s.page=='HOME' then repairStep=1; repairSequence=1; repairFeedback=''; repairUntil=0
       elseif bt.action=='FIX_BACK' then repairStep=0
       elseif repairStep>0 and bt.action:match('^FIX_%d$') then
-       if tonumber(bt.action:sub(5))==repairQuestions[repairStep][4+1] then
-        repairStep=repairStep+1; repairFeedback='VALIDADO'; repairUntil=os.clock()+1
-        if repairStep>#repairQuestions then repairStep=0; db.failure=false; db.paused=false; db.elapsed=0; db.stage=1; db.mode=1; log('NX-001: recuperacao manual concluida.'); save(DB,db) end
-       else repairFeedback='INCORRETO / TENTE NOVAMENTE'; repairUntil=os.clock()+2 end
+       local expected=repairQuestions[repairStep][5]
+       local answer=tonumber(bt.action:sub(5))
+       if answer==(type(expected)=='table' and expected[repairSequence] or expected) then
+        if type(expected)=='table' and repairSequence<#expected then repairSequence=repairSequence+1
+        else
+         repairStep=repairStep+1; repairSequence=1; repairFeedback='VALIDADO'; repairUntil=os.clock()+1
+         if repairStep>#repairQuestions then repairStep=0; repairSignal=os.clock(); db.failure=false; db.paused=false; db.elapsed=0; db.stage=1; db.mode=1; log('NX-001: sinal N-33 L-23 interceptado.'); save(DB,db) end
+        end
+       else
+        repairStep=0; repairSequence=1; s.page='HOME'; s.dashboardSignature=nil
+        db.elapsed=math.min(600,db.elapsed+30*600/db.duration)
+        log('NX-001: erro de recuperacao / penalidade 30s.'); save(DB,db)
+       end
       end
      end
     elseif r=='TERMINAL 02' and bt.action:sub(1,6)=='LOGIN_' then
@@ -1209,7 +1245,7 @@ while true do
      end
     elseif r=='TERMINAL 02' and bt.action=='HOME' then logged=false; loginEntry=''; loginDenied=false; loginUntil=0; s.page='HOME'; s.offset=0
     elseif r=='TERMINAL 02' and s.page=='SISTEMA' and (not logged or os.clock()<loginUntil) then
-    elseif r=='TERMINAL 02' and bt.action=='PASSKEY' then entry=''; denied=false; s.page='LEGACY'
+    elseif r=='TERMINAL 02' and bt.action=='PASSKEY' then if not db.failure and repairSignal==0 then entry=''; denied=false; s.page='LEGACY' end
     elseif r=='TERMINAL 02' and bt.action:sub(1,3)=='PK_' then
      local k=bt.action:sub(4)
      if k=='BACK' then access(false); s.page='HOME'
