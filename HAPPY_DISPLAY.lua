@@ -131,36 +131,84 @@ local function choose()
  return 1
 end
 local mood=1;local from=faces[1];local current=from
-local change=-1;local nextMood=5;local nextLook=1;local nextBlink=2
+local change=-1;local nextMood=20+math.random()*25;local nextLook=4;local nextBlink=3
 local x,y,tx,ty=0,0,0,0
 local start=os.clock();local last=start
-while true do
+local names={"Feliz","Muito feliz","Rindo","Piscadela","Entediado","Irritado","Bravo","Desconfiado","Surpreso","Assustado","Confuso","Envergonhado","Apaixonado","Sonolento","Triste","Travesso","Gargalhando","Desconfortavel","Satisfeito","Tontura","Bravo com lingua","Debochado com lingua","Brincalhao com lingua","Panico","Enjoado","Chorando"}
+local fixed=false
+local selected=1
+local function menu()
+ local w,h=term.getSize()
+ term.setBackgroundColor(colors.black);term.setTextColor(colors.white);term.clear()
+ local function put(y,s,col)
+ if y<=h then term.setCursorPos(1,y);term.setTextColor(col or colors.white);term.write(s:sub(1,w)) end
+ end
+ put(1,"HAPPY DISPLAY / CONTROL")
+ put(2,fixed and "MODO: FIXO" or "MODO: AUTOMATICO",colors.lime)
+ put(3,"Atual: "..names[mood])
+ local count=math.max(1,h-6)
+ local first=math.max(1,math.min(selected-math.floor(count/2),#names-count+1))
+ for i=first,math.min(#names,first+count-1) do
+ put(4+i-first,string.format("%s %02d %s",i==selected and ">" or " ",i,names[i]),i==selected and colors.yellow or colors.white)
+ end
+ put(h-2,"W/S ou setas: navegar")
+ put(h-1,"ENTER: fixar | A: automatico")
+ put(h,"HOME/END: inicio/fim")
+end
+local function switch(i,t)
+ from=current;mood=i;change=t
+ nextBlink=t+3+math.random()*4
+end
+local function controls()
+ menu()
+ while true do
+ local _,key=os.pullEvent("key")
+ if key==keys.up or key==keys.w then selected=(selected-2)%#names+1
+ elseif key==keys.down or key==keys.s then selected=selected%#names+1
+ elseif key==keys.home then selected=1
+ elseif key==keys["end"] then selected=#names
+ elseif key==keys.enter or key==keys.numPadEnter then
+ fixed=true;switch(selected,os.clock()-start)
+ elseif key==keys.a then
+ fixed=false;local t=os.clock()-start;switch(1,t);nextMood=t+20+math.random()*25
+ end
+ menu()
+ end
+end
+local function animate()
+ while true do
  local now=os.clock();local t=now-start;local dt=clamp(now-last,.01,.25);last=now
- if t>=nextMood then
- from=current;mood=choose();change=t
- nextMood=t+((mood==6 or mood==7) and 2 or 4)+math.random()*4
+ if not fixed and t>=nextMood then
+ if mood==1 then
+ local i=choose();if i==1 then i=2 end
+ switch(i,t);nextMood=t+2+math.random()*3
+ else
+ switch(1,t);nextMood=t+20+math.random()*25
+ end
+ menu()
  end
  local f=clamp((t-change)/.45,0,1);f=f*f*(3-2*f)
  current=blend(from,faces[mood],f)
  if t>=nextLook then
- tx=math.random(-24,24);ty=math.random(-12,12)
- if math.random()<.35 then tx,ty=0,0 end
- nextLook=t+1.5+math.random()*3
+ if tx~=0 or ty~=0 then tx,ty=0,0;nextLook=t+5+math.random()*9
+ else tx=math.random(-16,16);ty=math.random(-6,6);nextLook=t+2+math.random()*3 end
  end
- if t>nextBlink+.2 then nextBlink=t+2+math.random()*4 end
+ if t>nextBlink+.2 then nextBlink=t+4+math.random()*5 end
  local blink=clamp(1-abs(t-nextBlink)/.16,0,1)
  local a=1-math.exp(-dt*6);x=mix(x,tx,a);y=mix(y,ty,a)
  local laugh=(mood==3 or mood==17) and f or 0
- local angle=x*.004+sin(t*.8)*.025+(mood==20 and sin(t*5)*.18*f or 0)
+ local angle=x*.003+sin(t*.65)*.012+(mood==20 and sin(t*5)*.18*f or 0)
  local sx=1+laugh*.045*sin(t*15);local sy=1-laugh*.045*sin(t*15)
- local cx=W/2+x*S;local cy=H/2+(y+sin(t*1.5)*2+laugh*sin(t*15)*3)*S
+ local cx=W/2+x*S;local cy=H/2+(y+sin(t*1.1)*.7+laugh*sin(t*15)*3)*S
  for k,p in ipairs(current) do
  local px,py
  for _,v in ipairs(p.points) do
  local X,Y=v[1],v[2]
  if k<=2 then
  if mood==20 then local ex=k==1 and -27 or 27;local dx,dy=X-ex,Y+27;local spin=t*4;X=ex+dx*cos(spin)-dy*sin(spin);Y=-27+dx*sin(spin)+dy*cos(spin) end
- Y=-27+(Y+27)*(1-blink*.94);X=X+x*.12 end
+ local kind=specs[mood][k+1]
+ if f>=.99 and (kind=="normal" or kind=="wide" or kind=="angry") and mood~=4 and mood~=22 then Y=-27+(Y+27)*(1-blink*.94) end
+ X=X+x*.12 end
  if k==3 and mood>=21 and mood<=23 and Y>25 then X=X+sin(t*8)*(Y-25)*.18;Y=Y+sin(t*5)*(Y-25)*.12 end
  if k==3 then Y=Y+laugh*sin(t*13)*math.max(0,Y-3)*.13 end
  X,Y=X*sx,Y*sy
@@ -173,3 +221,6 @@ while true do
  if mood==26 then for _,ex in ipairs({-27,27}) do local xx=cx+ex*S;local yy=cy-14*S;local d=(t*20)%35;segment(xx,yy,xx,yy+(12+d)*S,2*S) end end
  flush();sleep(.05)
 end
+
+end
+parallel.waitForAny(animate,controls)
