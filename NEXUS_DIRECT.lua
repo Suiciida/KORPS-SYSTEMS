@@ -460,7 +460,7 @@ local function nexus(s,r)
   local v=values(); local alert=db.failure; local rr,gg,bb=95,190,215; if alert then rr,gg,bb=245,65,65 end
   local progress=alert and math.max(0,math.min(1,(db.elapsed or 0)/600)) or 0
   local signature=tostring(alert)..':'..statusName()..':'..math.floor(progress*76)
-  local full=r~='NEXUS' or s.nativeSignature~=signature
+  local full=s.nativeSignature~=signature or s.lastNativePage~='NEXUS'
   s.buttons={}; s.pixelButtons=nil
   if r~='NEXUS' then
    local w,h=s.m.getSize(); s.pixelButtons={{x=650,y=8,w=138,h=36,action='HOME'}}
@@ -488,12 +488,16 @@ local function nexus(s,r)
    if alert then local remain=math.max(0,db.duration*(1-db.elapsed/600)); T(string.format('%02d:%02d',math.floor(remain/60),math.floor(remain)%60),650,351,22,rr,gg,bb) else T('PRESERVACAO ATIVA',490,355,15,rr,gg,bb) end
    R(24,379,752,3,35,52,65); R(24+(math.floor(os.epoch('utc')/30)%700),379,52,3,rr,gg,bb)
   end,not full)
-  if ok then s.nativeSignature=signature; return end; s.nativeSignature=nil; s.pixelButtons=nil
+  if ok then s.nativeSignature=signature; s.lastNativePage='NEXUS'; return end; s.nativeSignature=nil; s.pixelButtons=nil
+  if s.name and s.name:match('^cce_gpu_') then
+   local f=fs.open('nexus_cce_error.log','a'); if f then f.writeLine('NEXUS native returned false: '..s.name); f.close() end
+   return
+  end
  end
  local w,h=base(s,r,'NEXUS // LIFE PRESERVATION'); local v=values(); local status=db.mode>=4 and C.red or C.lime
  local x=math.floor(w*0.36)+1; local bw=w-x-1
  if w>=48 and h>=22 then
-  for i,t in ipairs(tree) do put(s,math.max(1,math.floor((x-#t)/2)),5+i,t,i==tick%#tree+1 and C.white or C.cyan) end
+  for i,t in ipairs(tree) do if not db.failure or i>math.floor(#tree*math.min(1,(db.elapsed or 0)/600)) then put(s,math.max(1,math.floor((x-#t)/2)),5+i,t,C.cyan) end end
   put(s,2,17,'BIO-SCAN NX-001',C.lightGray)
  else x=2; bw=w-3 end
  put(s,x,5,string.format('TEMP: %.1f C',v[1]),C.cyan)
@@ -718,6 +722,7 @@ local function auxiliary(s,r)
  center(s,h-3,({'|','/','-','\\'})[tick%4+1]..' MONITORAMENTO ATIVO',C.lightGray)
 end
 local function terminal(s,r)
+ if s.page~='NEXUS' then s.lastNativePage=nil end
  if r~='TERMINAL 02' then auxiliary(s,r); return end
  if s.page=='HOME' and dashboard(s,r) then return end
  s.dashboardSignature=nil
@@ -793,6 +798,7 @@ for frame=1,8 do
  sleep(0.15)
 end
 local function render()
+ local f=fs.open('nexus_route.log','w'); if f then for _,role in ipairs(roles) do local a=screens[role]; if a then f.writeLine(role..' '..a.name..' '..a.page..' native='..tostring(type(a.m.native))) end end; f.close() end
  for _,r in ipairs(roles) do local s=screens[r]; if s then local ok,err=pcall(function() if r=='NEXUS' then nexus(s,r) else terminal(s,r) end; s.m.flush() end); if not ok then print(r..': '..tostring(err)); screens[r]=nil end end end
 end
 render(); local timer=os.startTimer(0.15); local lastTick=os.epoch('utc')
