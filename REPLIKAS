@@ -1169,26 +1169,29 @@ end
 local function keyboardRenumber()
  local names=miniNames()
  local assigned,used,positions,planned={},{},{},{}
+ local draft='replikas_renumber.progress'
+ local function checkpoint()
+  local f=assert(fs.open(draft..'.tmp','w')); f.write(textutils.serialize({names=names,assigned=assigned,planned=planned})); f.close()
+  if fs.exists(draft..'.bak') then fs.delete(draft..'.bak') end
+  if fs.exists(draft) then fs.move(draft,draft..'.bak') end
+  fs.move(draft..'.tmp',draft)
+ end
  local tempG,tempId
  local function clearTemp()
   if tempG and tempId then pcall(tempG.removeDisplay,tempId) end
   tempG,tempId=nil,nil
  end
  local function prompt(title,paint,limit,occupied)
-  while true do
-   header(title); print('Digite o numero fisico (1-'..limit..')')
-   print('C cancela | V volta')
-   local answer
-   parallel.waitForAny(function()
-    local lit=true
-    while true do paint(lit); lit=not lit; sleep(.55) end
-   end,function() answer=read() end)
-   answer=(answer or ''):lower()
-   if answer=='c' or answer=='v' then return answer end
-   local cap=tonumber(answer)
-   if cap and cap%1==0 and cap>=1 and cap<=limit and not occupied[cap] then return cap end
-   print('Numero invalido ou repetido.'); sleep(.7)
-  end
+  local opts,values={},{}
+  for cap=1,limit do if not occupied[cap] then opts[#opts+1]=string.format('CAP %02d',cap); values[#opts]=cap end end
+  opts[#opts+1]='Voltar uma capsula'; values[#opts]='v'
+  opts[#opts+1]='Sair e manter progresso'; values[#opts]='c'
+  local answer
+  parallel.waitForAny(function()
+   local lit=true
+   while true do paint(lit); lit=not lit; sleep(.55) end
+  end,function() answer=menu(title,opts) end)
+  return values[answer or 0] or 'c'
  end
  local function gpuPaint(g,id,lit)
   g.clear(id,lit and 15 or 3,lit and 80 or 8,lit and 200 or 18)
@@ -1203,6 +1206,23 @@ local function keyboardRenumber()
    if not peripheral.hasType(n,'monitor') then used[tonumber(v) or 0]=true end
   end
   local step=1
+  local source=fs.exists(draft) and draft or (fs.exists(draft..'.bak') and draft..'.bak')
+  if source then
+   local f=assert(fs.open(source,'r')); local saved=textutils.unserialize(f.readAll()); f.close()
+   if type(saved)=='table' and textutils.serialize(saved.names)==textutils.serialize(names) then
+    local choice=menu('RENUMERACAO SALVA',{'Continuar progresso','Recomecar do zero','Voltar'})
+    if choice==1 then
+     for _,n in ipairs(names) do
+      local cap=tonumber(saved.assigned and saved.assigned[n])
+      if not cap or cap<1 or cap>limit or used[cap] then break end
+      assigned[n]=cap; used[cap]=true; step=step+1
+     end
+    elseif choice==2 then
+     if fs.exists(draft) then fs.delete(draft) end
+     if fs.exists(draft..'.bak') then fs.delete(draft..'.bak') end
+    else return end
+   else error('Lista de monitores mudou. Preserve ou renomeie '..source..' antes de recomecar.') end
+  end
   while step<=#names do
    local n=names[step]; local cfg=G.cfg[n]; local g,id
    if cfg then
@@ -1223,6 +1243,7 @@ local function keyboardRenumber()
    if answer=='v' then
     if step>1 then step=step-1; local prev=names[step]; used[assigned[prev]]=nil; assigned[prev]=nil end
    else assigned[n]=answer; used[answer]=true; step=step+1 end
+   checkpoint()
   end
   local pending={}
   for _,n in ipairs(names) do if not G.cfg[n] then pending[assigned[n]]=n end end
@@ -1259,10 +1280,7 @@ local function keyboardRenumber()
    local old=tonumber(record.capsule); local new=remap[old] or old
    if new then assert(not records[new],'Conflito de registros CAP '..new); records[new]=true end
   end
-  header('CONFIRMAR RENUMERACAO')
-  print(#names..' monitores | '..#planned..' novos displays')
-  print('Digite SALVAR para aplicar; outra entrada cancela.')
-  if read():lower()~='salvar' then return end
+  if menu('CONFIRMAR '..#names..' CAPSULAS',{'Aplicar numeracao','Sair e manter progresso'})~=1 then return end
   local stamp='.renumber.'..os.epoch('utc')
   for _,path in ipairs({dbfile,linkfile,'replikas_gpu22.cfg'}) do if fs.exists(path) then fs.copy(path,path..stamp) end end
   local created={}
@@ -1282,6 +1300,8 @@ local function keyboardRenumber()
   for n,cap in pairs(assigned) do links[n]=tostring(cap) end
   for _,record in ipairs(db) do local new=remap[tonumber(record.capsule)]; if new then record.capsule=tostring(new) end end
   saveLinks(); save()
+  if fs.exists(draft) then fs.delete(draft) end
+  if fs.exists(draft..'.bak') then fs.delete(draft..'.bak') end
   header('RENUMERACAO CONCLUIDA'); print(#names..' capsulas configuradas'); read()
  end)
  clearTemp()
