@@ -1153,32 +1153,3 @@ while true do
   end
  end
 end
-) and #loginEntry<8 then loginEntry=loginEntry..k; loginDenied=false end end
-    elseif r=='TERMINAL 02' and not logged then
-    elseif r=='TERMINAL 02' and bt.action=='PASSKEY' then entry=''; denied=false; s.page='LEGACY'
-    elseif r=='TERMINAL 02' and bt.action:sub(1,3)=='PK_' then
-     local k=bt.action:sub(4)
-     if k=='BACK' then access(false); s.page='HOME'
-     elseif unlocked and k=='REPORT1' then legacyReport=1; legacyOffset=0
-     elseif unlocked and k=='REPORT2' then legacyReport=2; legacyOffset=0
-     elseif unlocked and k=='UP' then legacyOffset=math.max(0,legacyOffset-7)
-     elseif unlocked and k=='DOWN' then legacyOffset=legacyOffset+7
-     elseif unlocked and k=='CAPSULES' and legacyPhase=='REPORTS' then legacyPhase='CAPSULES'; legacyStart=os.clock()
-     elseif k=='DEL' then entry=entry:sub(1,-2); denied=false
-     elseif k=='OK' then if entry==db.passkey then access(true); log('LEGACY: setor inferior autorizado.') else entry=''; denied=true end
-     elseif k:match('^%d$') and #entry<8 then entry=entry..k; denied=false end
-    elseif bt.action=='FAILURE' and r=='TERMINAL 02' then db.failure=true; db.paused=false; db.elapsed=0; db.stage=1; db.mode=4; log('ALERTA VERMELHO: falha reiniciada.')
-    elseif bt.action=='RESTORE' and r=='TERMINAL 02' then db.failure=false; db.paused=false; db.elapsed=0; db.stage=1; db.mode=1; log('Crioestase restaurada.')
-    elseif mode then if r=='TERMINAL 02' and profiles[mode] then db.failure=false; db.paused=false; db.mode=mode; log('Estado: '..states[mode]) end
-    elseif bt.action=='RP_LIST' then remoteIndex=nil; s.offset=0
-    elseif bt.action:match('^RP_%d+$') then remoteIndex=tonumber(bt.action:sub(4)); s.offset=0
-    elseif bt.action=='REPLIKAS' then s.page='REPLIKAS'; remoteIndex=nil; s.offset=0
-    elseif bt.action=='NEXT' then s.offset=math.min(s.maxOffset or 0,s.offset+1)
-    elseif bt.action=='PREV' then s.offset=math.max(0,s.offset-1)
-    else s.page=bt.action; s.offset=0 end
-    break
-   end end
-  end end; render()
-  end
- end
-end
