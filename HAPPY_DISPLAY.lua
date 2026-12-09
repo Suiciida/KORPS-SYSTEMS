@@ -76,7 +76,8 @@ local specs={
  {"sillyTongue","arc","arc","tongue",3},
  {"panic","wide","wide","yawn",1},
  {"nausea","cross","cross","wave",1},
- {"crying","closed","closed","sad",1}
+ {"crying","closed","closed","sad",1},
+ {"peace","flat","wink","tongue",1}
 }
 local function resample(p,n)
  local lengths={0};local total=0
@@ -134,7 +135,7 @@ local mood=1;local from=faces[1];local current=from
 local change=-1;local nextMood=20+math.random()*25;local nextLook=4;local nextBlink=3
 local x,y,tx,ty=0,0,0,0
 local start=os.clock();local last=start
-local names={"Feliz","Muito feliz","Rindo","Piscadela","Entediado","Irritado","Bravo","Desconfiado","Surpreso","Assustado","Confuso","Envergonhado","Apaixonado","Sonolento","Triste","Travesso","Gargalhando","Desconfortavel","Satisfeito","Tontura","Bravo com lingua","Debochado com lingua","Brincalhao com lingua","Panico","Enjoado","Chorando"}
+local names={"Feliz","Muito feliz","Rindo","Piscadela","Entediado","Irritado","Bravo","Desconfiado","Surpreso","Assustado","Confuso","Envergonhado","Apaixonado","Sonolento","Triste","Travesso","Gargalhando","Desconfortavel","Satisfeito","Tontura","Bravo com lingua","Debochado com lingua","Brincalhao com lingua","Panico","Enjoado","Chorando","Paz e deboche"}
 local fixed=false
 local selected=1
 local function menu()
@@ -199,7 +200,7 @@ local function animate()
  local laugh=(mood==3 or mood==17) and f or 0
  local angle=x*.003+sin(t*.65)*.012+(mood==20 and sin(t*5)*.18*f or 0)
  local sx=1+laugh*.045*sin(t*15);local sy=1-laugh*.045*sin(t*15)
- local cx=W/2+x*S;local cy=H/2+(y+sin(t*1.1)*.7+laugh*sin(t*15)*3)*S
+ local cx=W/2+(x-(mood==27 and 13*f or 0))*S;local cy=H/2+(y+sin(t*1.1)*.7+laugh*sin(t*15)*3)*S
  for k,p in ipairs(current) do
  local px,py
  for _,v in ipairs(p.points) do
@@ -209,7 +210,7 @@ local function animate()
  local kind=specs[mood][k+1]
  if f>=.99 and (kind=="normal" or kind=="wide" or kind=="angry") and mood~=4 and mood~=22 then Y=-27+(Y+27)*(1-blink*.94) end
  X=X+x*.12 end
- if k==3 and mood>=21 and mood<=23 and Y>25 then X=X+sin(t*8)*(Y-25)*.18;Y=Y+sin(t*5)*(Y-25)*.12 end
+ if k==3 and ((mood>=21 and mood<=23) or mood==27) and Y>25 then X=X+sin(t*8)*(Y-25)*.18;Y=Y+sin(t*5)*(Y-25)*.12 end
  if k==3 then Y=Y+laugh*sin(t*13)*math.max(0,Y-3)*.13 end
  X,Y=X*sx,Y*sy
  local xx=cx+(X*cos(angle)-Y*sin(angle))*S
@@ -219,6 +220,24 @@ local function animate()
  end
  end
  if mood==26 then for _,ex in ipairs({-27,27}) do local xx=cx+ex*S;local yy=cy-14*S;local d=(t*20)%35;segment(xx,yy,xx,yy+(12+d)*S,2*S) end end
+ if mood==27 then
+ local a=f
+ local hx=cx+55*S;local hy=cy+(12+sin(t*3)*3+35*(1-a))*S
+ local ang=.15+sin(t*3)*.12
+ local function point(x,y) return hx+(x*cos(ang)-y*sin(ang))*S,hy+(x*sin(ang)+y*cos(ang))*S end
+ local function handline(x,y,X,Y,r)
+ local u,v=point(x,y);local U,V=point(X,Y);segment(u,v,U,V,r*S*a)
+ end
+ if a>.1 then
+ handline(0,10,-8,-17,4)
+ handline(5,10,13,-21,4)
+ handline(-5,10,-11,4,3)
+ handline(-6,12,-4,23,7)
+ handline(2,12,4,23,8)
+ handline(10,12,10,21,5)
+ handline(0,23,0,29,6)
+ end
+ end
  flush();sleep(.05)
 end
 
