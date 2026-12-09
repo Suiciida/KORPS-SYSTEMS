@@ -879,6 +879,13 @@ local function auxiliary(s,r)
 end
 local function terminal(s,r)
  if s.page~='NEXUS' then s.lastNativePage=nil end
+ if r=='TERMINAL 02' and (not logged or os.clock()<loginUntil) then
+  if not graphicalPage(s,r) then
+   local w,h=base(s,r,'IDENTIFICACAO'); center(s,5,'ACESSO RESTRITO',C.cyan); center(s,7,string.rep('*',#loginEntry),C.white)
+   for i,k in ipairs({'1','2','3','4','5','6','7','8','9','DEL','0','OK'}) do local bw=math.floor((w-4)/3); button(s,2+(i-1)%3*bw,9+math.floor((i-1)/3)*2,bw,k,'LOGIN_'..k) end
+  end
+  s.dashboardSignature=nil; return
+ end
  if not (r=='TERMINAL 03' and db.intrusion) and graphicalPage(s,r) then s.dashboardSignature=nil; return end
  if r~='TERMINAL 02' then auxiliary(s,r); return end
  if s.page=='HOME' and dashboard(s,r) then return end
@@ -964,7 +971,7 @@ local function render()
    if m.beginFrame then m.beginFrame() end
    local ok,err=pcall(function()
     if r=='NEXUS' then nexus(s,r) else terminal(s,r) end
-    if m.beginFrame and m.nativeStatus~='ok' and (s.page=='HOME' or (r=='TERMINAL 02' and (s.page=='NEXUS' or s.page=='LEGACY'))) and not (r=='TERMINAL 03' and db.intrusion) then
+    if m.beginFrame and m.nativeStatus~='ok' and (s.page~='REPLIKAS') and not (r=='TERMINAL 03' and db.intrusion) then
      local reason=m.nativeError or 'Native renderer not selected'
      local f=fs.open('nexus_render_errors.log','a'); local signature=r..' '..s.page..' '..reason
      if f then if s.lastRenderError~=signature then f.writeLine(signature) end; f.close() end
