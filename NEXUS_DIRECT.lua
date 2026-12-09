@@ -412,12 +412,12 @@ local function legacy(s)
   local slots={}; for i=1,8 do slots[i]=i<=#entry and '*' or (i==#entry+1 and tick%2==0 and '_' or '.') end
   band(3,6,w-4,table.concat(slots,'  '),C.white,C.gray)
   center(s,8,denied and 'ACESSO NEGADO - TENTE NOVAMENTE' or 'INSIRA SUA PASS-KEY',denied and C.red or C.lightGray)
-  local bw=math.floor((w-8)/3); local bh=math.max(1,math.min(4,math.floor((h-13)/4)-1)); local labels={'1','2','3','4','5','6','7','8','9','DEL','0','OK'}
+  local bw=math.floor((w-6)/3); local bh=math.max(1,math.floor((h-13)/4)-1); local labels={'1','2','3','4','5','6','7','8','9','DEL','0','OK'}
   for i,k in ipairs(labels) do
-   local x=3+((i-1)%3)*(bw+2); local y=10+math.floor((i-1)/3)*(bh+1)
+   local x=2+((i-1)%3)*(bw+1); local y=10+math.floor((i-1)/3)*(bh+1)
    tile(x,y,bw,bh,k=='DEL' and 'APAGAR' or k=='OK' and 'CONFIRMAR' or k,'PK_'..k,k=='OK' and C.black or C.cyan,k=='OK' and C.cyan or C.gray)
   end
-  tile(3,h-2,w-4,2,'< RETORNAR','PK_BACK',C.lightGray,C.gray); return
+  tile(2,h-2,w-2,2,'< RETORNAR','PK_BACK',C.lightGray,C.gray); return
  end
  if recovery>0 then
   local mid=math.floor(h/2); local f=1-recovery/20
@@ -458,10 +458,11 @@ local function dashboard(s,r)
  local w,h=s.m.getSize()
  s.buttons={}
  local function hit(x,y,bw,bh,action)
-  for j=1,h do if (j-.5)*400/h>=y and (j-.5)*400/h<y+bh then
-   local first=math.max(1,math.ceil(x*w/800+.5)); local last=math.min(w,math.ceil((x+bw)*w/800+.5)-1)
-   if last>=first then s.buttons[#s.buttons+1]={x=first,y=j,w=last-first+1,action=action} end
-  end end
+  local first=math.max(1,math.floor(x*w/800)+1)
+  local last=math.min(w,math.ceil((x+bw)*w/800))
+  local top=math.max(1,math.floor(y*h/400)+1)
+  local bottom=math.min(h,math.ceil((y+bh)*h/400))
+  for j=top,bottom do s.buttons[#s.buttons+1]={x=first,y=j,w=last-first+1,action=action} end
  end
  local ok=s.m.native(function(R,T,L)
   local function label(t,x,y,z) T(t,x,y,z,185,215,230) end
@@ -694,7 +695,12 @@ while true do
   connect(); render()
  elseif e=='monitor_touch' then
   for r,s in pairs(screens) do if r~='NEXUS' and s.name==a then
-   for _,bt in ipairs(s.buttons) do if c==bt.y and b>=bt.x and b<bt.x+bt.w then
+   local chosen=nil; local best=2
+   for _,bt in ipairs(s.buttons) do
+    local dx=math.max(0,bt.x-b,b-(bt.x+bt.w-1)); local dy=math.abs(c-bt.y); local dist=dx+dy
+    if dist<best then chosen=bt; best=dist end
+   end
+   for _,bt in ipairs(s.buttons) do if bt==chosen then
     s.dashboardSignature=nil
     local mode=tonumber(bt.action:match('^MODE(%d)$'))
     if r=='TERMINAL 02' and bt.action=='PASSKEY' then entry=''; denied=false; s.page='LEGACY'
