@@ -603,23 +603,52 @@ local function legacy(s)
    else
     local now=os.clock()
     local elapsed=now-legacyStart
-    local awake=elapsed>=25
-    local thaw=elapsed>=5 and not awake
-    local progress=math.max(0,math.min(1,(elapsed-5)/20))
-    for i,name in ipairs({'NERINE','LIEBE'}) do
-     local x=14+(i-1)*392; local bpm=(i==1 and 48 or 36)+math.floor(math.sin(now/5+i)*2)
-     panel(x,70,380,265); accent(name,x+14,82,23); R(x+340,84,12,12,thaw and 245 or 65,thaw and pulse or 130+pulse,thaw and 55 or 160+pulse)
-     T(awake and 'CRIOGENIA DESATIVADA' or thaw and 'DESCONGELANDO' or 'CRIOGENIA ESTAVEL',x+14,116,15,(awake or thaw) and 245 or 105,(awake or thaw) and 90 or 205,(awake or thaw) and 90 or 225)
-     text(awake and string.format('%02d BPM',bpm) or '-- BPM',x+14,145,23)
-     T(awake and 'ACORDADO / SINAL VITAL' or thaw and string.format('FALHA / %d%%',math.floor(progress*100)) or 'EM CRIOESTASE',x+14,181,15,awake and 100 or 205,awake and 224 or 175,awake and 172 or 175)
-     R(x+12,205,356,112,8,20,28)
-     for k=0,10 do R(x+12+k*35,205,1,112,24,45,56) end
-     for k=0,5 do R(x+12,205+k*22,356,1,24,45,56) end
-     local prev=260; local sweep=math.floor(now*32)%350
-     for j=0,86 do local p=(j+math.floor(now*12))%math.max(12,math.floor(720/bpm)); local yy=260+(awake and (p==2 and -8 or p==3 and -40 or p==4 and 35 or p==5 and -12 or 0) or 0)
-      R(x+14+j*4,math.min(prev,yy),4,math.abs(prev-yy)+2,awake and 100 or 70,awake and 224 or 125,awake and 172 or 145); prev=yy
+    local critical=elapsed>=5 and elapsed<9
+    local thaw=elapsed>=9 and elapsed<29
+    local silence=elapsed>=29 and elapsed<37
+    local revive=elapsed>=37 and elapsed<52
+    local awake=elapsed>=52
+    local progress=math.max(0,math.min(1,(elapsed-9)/20))
+    local strength=math.max(0,math.min(1,(elapsed-37)/15))
+    local danger=critical or thaw or silence
+    if critical then
+     local flash=math.floor(now*3)%2==0
+     R(0,58,800,284,flash and 65 or 28,9,17)
+     R(22,72,756,3,245,65,75); R(22,327,756,3,245,65,75)
+     T('ERRO CRITICO',170,100,32,255,flash and 85 or 170,100)
+     T('NERINE E LIEBE EM PERIGO',65,165,16,255,195,195)
+     text('FALHA NA PRESERVACAO',65,205,16)
+     text('INICIANDO DESCONGELAMENTO FORCADO',65,245,15)
+     for k=1,6 do local yy=75+(math.floor(now*53)+k*47)%245; R(25,yy,15+(k*13)%50,2,160,35,45) end
+    else
+     for i,name in ipairs({'NERINE','LIEBE'}) do
+      local x=14+(i-1)*392
+      local target=i==1 and 48 or 36
+      local bpm=math.max(1,math.floor(target*(0.25+0.75*strength)+math.sin(now*(revive and 3 or 0.4)+i)*(revive and 4*(1-strength) or 1)))
+      local rr,gg,bb=105,205,225
+      if danger then rr,gg,bb=245,75,85 elseif revive then rr,gg,bb=240,185,95 elseif awake then rr,gg,bb=100,224,172 end
+      panel(x,70,380,265); accent(name,x+14,82,23)
+      R(x+340,84,12,12,rr,gg,bb)
+      T(thaw and 'DEGELO FORCADO' or silence and 'SEM RESPOSTA' or revive and 'RECUPERACAO' or awake and 'ACORDADO' or 'CRIOSTASE ESTAVEL',x+14,116,15,rr,gg,bb)
+      text((revive or awake) and string.format('%02d BPM',bpm) or '-- BPM',x+14,145,23)
+      T(thaw and string.format('PROTOCOLO / %d%%',math.floor(progress*100)) or silence and 'SEM SINAIS VITAIS' or revive and 'SINAL VITAL FRACO' or awake and 'SINAL ESTABILIZADO' or 'PRESERVACAO ATIVA',x+14,181,15,rr,gg,bb)
+      R(x+12,205,356,112,8,20,28)
+      for k=0,10 do R(x+12+k*35,205,1,112,24,45,56) end
+      for k=0,5 do R(x+12,205+k*22,356,1,24,45,56) end
+      local prev=260; local sweep=math.floor(now*32)%350
+      for j=0,86 do
+       local p=(j+math.floor(now*12))%math.max(12,math.floor(720/bpm))
+       local wave=(p==2 and -8 or p==3 and -40 or p==4 and 35 or p==5 and -12 or 0)
+       local yy=260+math.floor(wave*strength)
+       R(x+14+j*4,math.min(prev,yy),4,math.abs(prev-yy)+2,rr,gg,bb); prev=yy
+      end
+      if thaw then R(x+14,307,350,8,45,38,42); R(x+14,307,math.max(1,350*progress),8,rr,gg,bb)
+      elseif awake then
+       R(x+12,285,356,32,17,31,43)
+       local f=fs.open(i==1 and 'legacy_coord_nerine.txt' or 'legacy_coord_liebe.txt','r'); local coord=f and f.readLine() or nil; if f then f.close() end
+       T(coord and coord~='' and coord or 'COORD. NAO CADASTRADA',x+14,294,15,100,224,172)
+      else R(x+14+sweep,205,3,112,rr,gg,bb) end
      end
-     if thaw then R(x+14,307,350,8,45,38,42); R(x+14,307,math.max(1,350*progress),8,245,90,90) else R(x+14+sweep,205,3,112,105,205,225) end
     end
    end
    R(14,350,772,36,23,42,54); text(unlocked and 'SAIR / BLOQUEAR ACESSO' or 'RETORNAR / CENTRAL COMMAND',28,359,15); key(14,350,772,36,'PK_BACK')
@@ -901,7 +930,7 @@ local selected=1
 local editing=false
 local buffer=''
 local notice=''
-local options={'RESTAURAR ESTABILIDADE','INICIAR INSTABILIDADE','DURACAO DA FALHA','PAUSAR / RETOMAR','REINICIAR DEGRADACAO','ATIVAR INVASAO / NEXUS','ENCERRAR INVASAO','ALTERAR PASS-KEY','BLOQUEAR SETOR INFERIOR','INVADIR REPLIKAS','INVASAO GERAL','ENCERRAR INVASAO REPLIKAS','EDITAR RELATORIO NERINE','EDITAR RELATORIO LIEBE'}
+local options={'RESTAURAR ESTABILIDADE','INICIAR INSTABILIDADE','DURACAO DA FALHA','PAUSAR / RETOMAR','REINICIAR DEGRADACAO','ATIVAR INVASAO / NEXUS','ENCERRAR INVASAO','ALTERAR PASS-KEY','BLOQUEAR SETOR INFERIOR','INVADIR REPLIKAS','INVASAO GERAL','ENCERRAR INVASAO REPLIKAS','EDITAR RELATORIO NERINE','EDITAR RELATORIO LIEBE','COORDENADAS NERINE','COORDENADAS LIEBE'}
 local function panel()
  local w,h=term.getSize()
  term.setBackgroundColor(C.black); term.setTextColor(C.cyan); term.clear()
@@ -931,8 +960,8 @@ local function activate()
  elseif selected==7 then db.intrusion=false; log('SEGURANCA: acesso local restabelecido.')
  elseif selected==8 then editing='passkey'; buffer=''; notice='Chave numerica de 4 a 8 digitos.'
  elseif selected==9 then access(false); if screens['TERMINAL 02'] then screens['TERMINAL 02'].page='HOME' end; log('ADMIN: setor inferior bloqueado.')
- elseif selected==13 or selected==14 then
-  local path=legacyFiles[selected-12]; if not fs.exists(path) then local f=fs.open(path,'w'); if f then f.close() end end
+ elseif selected>=13 and selected<=16 then
+  local path=selected<=14 and legacyFiles[selected-12] or (selected==15 and 'legacy_coord_nerine.txt' or 'legacy_coord_liebe.txt'); if not fs.exists(path) then local f=fs.open(path,'w'); if f then f.close() end end
   term.setBackgroundColor(C.black); term.setTextColor(C.white); term.clear(); term.setCursorPos(1,1); shell.run('edit',path); notice='Relatorio atualizado.'
  elseif selected>=10 then
   if tick-lastReply>=30 then notice='REPLIKAS OFFLINE: comando nao enviado.' else
