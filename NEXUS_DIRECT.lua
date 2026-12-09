@@ -383,8 +383,18 @@ local unlocked=false
 local entry=''
 local denied=false
 local recovery=0
+local legacyPhase='LOCKED'
+local legacyStart=0
+local legacyReport=1
+local legacyOffset=0
+local legacyFiles={'legacy_nerine.txt','legacy_liebe.txt'}
+local function reportLines(i)
+ local f=fs.open(legacyFiles[i],'r'); local t=f and f.readAll() or ''; if f then f.close() end
+ local lines={}; for line in (t..'\n'):gmatch('(.-)\n') do if line=='' then lines[#lines+1]='' else while #line>42 do local cut=42; local p=line:sub(1,42):match('.*() '); if p and p>1 then cut=p end; lines[#lines+1]=line:sub(1,cut); line=line:sub(cut+1) end; lines[#lines+1]=line end end
+ if t=='' then return {'RELATORIO NAO CADASTRADO'} end; return lines
+end
 local function access(on)
- unlocked=on; entry=''; denied=false; recovery=on and 20 or 0
+ unlocked=on; entry=''; denied=false; recovery=0; legacyPhase=on and 'WELCOME' or 'LOCKED'; legacyStart=os.clock(); legacyReport=1; legacyOffset=0
 end
 access(false)
 local protocol='korps_replikas'
@@ -570,6 +580,17 @@ local function legacy(s)
      local t=k=='DEL' and 'APAGAR' or k=='OK' and 'OK' or k
      text(t,x+math.max(10,70-#t*7),y+16,24); key(x,y,140,58,'PK_'..k)
     end
+   elseif legacyPhase=='WELCOME' then
+    panel(30,90,740,230); accent('BEM-VINDO, ALEXANDRE,',65,135,32); text('VEIO VER ELES?',65,200,30)
+    text('IDENTIDADE AUTORIZADA',65,275,16)
+   elseif legacyPhase=='REPORTS' then
+    panel(14,70,772,270)
+    for i,name in ipairs({'NERINE','LIEBE'}) do local x=25+(i-1)*380; R(x,80,365,36,i==legacyReport and 35 or 20,i==legacyReport and 87 or 40,i==legacyReport and 98 or 54); text(name,x+12,88,20); key(x,80,365,36,'PK_REPORT'..i) end
+    local lines=reportLines(legacyReport); legacyOffset=math.max(0,math.min(legacyOffset,math.max(0,#lines-7)))
+    for i=1,7 do if lines[i+legacyOffset] then text(lines[i+legacyOffset],30,130+(i-1)*23,16) end end
+    R(25,300,170,32,23,42,54); text('ANTERIOR',35,308,16); key(25,300,170,32,'PK_UP')
+    R(205,300,170,32,23,42,54); text('PROXIMO',215,308,16); key(205,300,170,32,'PK_DOWN')
+    R(400,300,370,32,35,87,98); text('ACESSAR CAPSULAS',415,308,18); key(400,300,370,32,'PK_CAPSULES')
    elseif recovery>0 then
     local f=math.max(0,math.min(1,1-recovery/20))
     panel(40,85,720,245); accent('ACESSO VALIDADO',64,110,30)
@@ -578,17 +599,21 @@ local function legacy(s)
     accent(string.format('%03d%%',math.floor(f*100)),64,275,26)
    else
     local now=os.clock()
+    local elapsed=now-legacyStart
+    local awake=elapsed>=25
+    local thaw=elapsed>=5 and not awake
+    local progress=math.max(0,math.min(1,(elapsed-5)/20))
     for i,name in ipairs({'NERINE','LIEBE'}) do
      local x=14+(i-1)*392; local bpm=(i==1 and 48 or 36)+math.floor(math.sin(now/5+i)*2)
      panel(x,70,380,265); accent(name,x+14,82,28)
-     T('CRIOGENIA DESATIVADA',x+14,116,16,245,90,90)
-     text(string.format('%02d BPM',bpm),x+14,145,32)
-     T('SINAL VITAL DETECTADO',x+14,181,15,100,224,172)
+     T(awake and 'CRIOGENIA DESATIVADA' or thaw and 'DESCONGELANDO' or 'CRIOGENIA ESTAVEL',x+14,116,16,(awake or thaw) and 245 or 105,(awake or thaw) and 90 or 205,(awake or thaw) and 90 or 225)
+     text(awake and string.format('%02d BPM',bpm) or '-- BPM',x+14,145,32)
+     T(awake and 'ACORDADO / SINAL VITAL' or thaw and string.format('FALHA / %d%%',math.floor(progress*100)) or 'EM CRIOESTASE',x+14,181,15,awake and 100 or 205,awake and 224 or 175,awake and 172 or 175)
      R(x+12,205,356,112,8,20,28)
      for k=0,10 do R(x+12+k*35,205,1,112,24,45,56) end
      for k=0,5 do R(x+12,205+k*22,356,1,24,45,56) end
      local prev=260; local sweep=math.floor(now*32)%350
-     for j=0,174 do local p=(j+math.floor(now*8))%math.max(12,math.floor(480/bpm)); local yy=260+(p==2 and -8 or p==3 and -40 or p==4 and 35 or p==5 and -12 or 0)
+     for j=0,174 do local p=(j+math.floor(now*8))%math.max(12,math.floor(480/bpm)); local yy=260+(awake and (p==2 and -8 or p==3 and -40 or p==4 and 35 or p==5 and -12 or 0) or 0)
       R(x+14+j*2,math.min(prev,yy),2,math.abs(prev-yy)+2,100,224,172); prev=yy
      end
      R(x+14+sweep,205,2,112,105,205,225)
@@ -873,7 +898,7 @@ local selected=1
 local editing=false
 local buffer=''
 local notice=''
-local options={'RESTAURAR ESTABILIDADE','INICIAR INSTABILIDADE','DURACAO DA FALHA','PAUSAR / RETOMAR','REINICIAR DEGRADACAO','ATIVAR INVASAO / NEXUS','ENCERRAR INVASAO','ALTERAR PASS-KEY','BLOQUEAR SETOR INFERIOR','INVADIR REPLIKAS','INVASAO GERAL','ENCERRAR INVASAO REPLIKAS'}
+local options={'RESTAURAR ESTABILIDADE','INICIAR INSTABILIDADE','DURACAO DA FALHA','PAUSAR / RETOMAR','REINICIAR DEGRADACAO','ATIVAR INVASAO / NEXUS','ENCERRAR INVASAO','ALTERAR PASS-KEY','BLOQUEAR SETOR INFERIOR','INVADIR REPLIKAS','INVASAO GERAL','ENCERRAR INVASAO REPLIKAS','EDITAR RELATORIO NERINE','EDITAR RELATORIO LIEBE'}
 local function panel()
  local w,h=term.getSize()
  term.setBackgroundColor(C.black); term.setTextColor(C.cyan); term.clear()
@@ -903,6 +928,9 @@ local function activate()
  elseif selected==7 then db.intrusion=false; log('SEGURANCA: acesso local restabelecido.')
  elseif selected==8 then editing='passkey'; buffer=''; notice='Chave numerica de 4 a 8 digitos.'
  elseif selected==9 then access(false); if screens['TERMINAL 02'] then screens['TERMINAL 02'].page='HOME' end; log('ADMIN: setor inferior bloqueado.')
+ elseif selected==13 or selected==14 then
+  local path=legacyFiles[selected-12]; if not fs.exists(path) then local f=fs.open(path,'w'); if f then f.close() end end
+  term.setBackgroundColor(C.black); term.setTextColor(C.white); term.clear(); term.setCursorPos(1,1); shell.run('edit',path); notice='Relatorio atualizado.'
  elseif selected>=10 then
   if tick-lastReply>=30 then notice='REPLIKAS OFFLINE: comando nao enviado.' else
    pending=tostring(os.epoch('utc')); rednet.send(66,{kind='control',id=pending,on=selected~=12},protocol); notice='Aguardando confirmacao.'
@@ -924,7 +952,7 @@ while true do
     if x then os.queueEvent('nexus_gpu_touch',s.name,x,y) end
    end
   end
- elseif e=='timer' and a==timer then local now=os.epoch('utc'); local dt=math.max(0,(now-lastTick)/1000); lastTick=now; timer=os.startTimer(0.15); tick=tick+1; recovery=math.max(0,recovery-1)
+ elseif e=='timer' and a==timer then local now=os.epoch('utc'); local dt=math.max(0,(now-lastTick)/1000); lastTick=now; timer=os.startTimer(0.15); tick=tick+1; recovery=math.max(0,recovery-1); if unlocked and legacyPhase=='WELCOME' and os.clock()-legacyStart>=5 then legacyPhase='REPORTS' end
   if db.failure and not db.paused and (db.elapsed or 0)<600 then
    db.elapsed=math.min(600,(db.elapsed or 0)+dt*600/db.duration)
    local i=db.stage or 1
@@ -990,6 +1018,11 @@ while true do
     elseif r=='TERMINAL 02' and bt.action:sub(1,3)=='PK_' then
      local k=bt.action:sub(4)
      if k=='BACK' then access(false); s.page='HOME'
+     elseif unlocked and k=='REPORT1' then legacyReport=1; legacyOffset=0
+     elseif unlocked and k=='REPORT2' then legacyReport=2; legacyOffset=0
+     elseif unlocked and k=='UP' then legacyOffset=math.max(0,legacyOffset-7)
+     elseif unlocked and k=='DOWN' then legacyOffset=legacyOffset+7
+     elseif unlocked and k=='CAPSULES' and legacyPhase=='REPORTS' then legacyPhase='CAPSULES'; legacyStart=os.clock()
      elseif k=='DEL' then entry=entry:sub(1,-2); denied=false
      elseif k=='OK' then if entry==db.passkey then access(true); log('LEGACY: setor inferior autorizado.') else entry=''; denied=true end
      elseif k:match('^%d$') and #entry<8 then entry=entry..k; denied=false end
