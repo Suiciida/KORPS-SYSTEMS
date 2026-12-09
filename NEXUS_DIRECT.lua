@@ -535,7 +535,7 @@ local function intrusion(s)
  center(s,h,'UNKNOWN SIGNAL // '..string.format('%04X',(tick*7919)%65536),C.red)
 end
 local function legacy(s)
- if not unlocked and s.m.native then
+ if s.m.native then
   local w,h=s.m.getSize()
   s.buttons={}; s.pixelButtons={}
   local function key(x,y,bw,bh,action)
@@ -546,20 +546,50 @@ local function legacy(s)
    end
   end
   local ok=s.m.native(function(R,T,L)
-   R(0,0,800,400,8,14,20); R(0,0,800,58,15,29,42); R(0,0,800,3,95,190,215)
-   L(20,10,160); T('LEGACY / AUTENTICACAO',210,15,24,185,215,230)
-   R(180,68,440,43,15,29,42)
-   T(string.rep('* ',#entry)..string.rep('. ',8-#entry),220,78,22,95,190,215)
-   T(denied and 'ACESSO NEGADO' or 'INSIRA SUA PASS-KEY',245,116,16,denied and 245 or 185,denied and 75 or 215,denied and 75 or 230)
-   for i,k in ipairs({'1','2','3','4','5','6','7','8','9','DEL','0','OK'}) do
-    local x=100+((i-1)%3)*200; local y=140+math.floor((i-1)/3)*49
-    R(x+25,y+7,150,35,20,40,54); R(x+25,y+7,150,2,95,190,215)
-    local t=k=='DEL' and 'APAGAR' or k=='OK' and 'CONFIRMAR' or k
-    T(t,x+100-#t*6,y+15,20,185,215,230)
-    key(x,y,200,49,'PK_'..k)
+   local function text(t,x,y,z) T(t,x,y,z,205,225,235) end
+   local function accent(t,x,y,z) T(t,x,y,z,105,205,225) end
+   local function panel(x,y,w,h) R(x,y,w,h,17,31,43); R(x,y,3,h,90,174,195) end
+   R(0,0,800,400,7,13,21); R(0,0,800,58,20,35,48); R(0,0,800,3,105,205,225)
+   L(14,10,160); text('LEGACY ACCESS',205,9,27); accent('KORPS / SETOR INFERIOR',205,38,15)
+   if not unlocked then
+    panel(14,70,300,265); accent('ACESSO RESTRITO',28,84,21)
+    R(112,119,100,72,38,65,79); R(122,129,80,52,7,13,21)
+    R(100,161,124,70,78,158,179); R(154,181,16,29,7,13,21)
+    text('PASS-KEY',28,248,18)
+    for i=1,8 do R(28+(i-1)*33,275,25,26,36,55,68); if i<=#entry then R(35+(i-1)*33,282,11,12,105,205,225) end end
+    T(denied and 'ACESSO NEGADO' or 'AGUARDANDO CHAVE',28,311,16,denied and 245 or 105,denied and 75 or 205,denied and 75 or 225)
+    for i,k in ipairs({'1','2','3','4','5','6','7','8','9','DEL','0','OK'}) do
+     local x=330+((i-1)%3)*152; local y=70+math.floor((i-1)/3)*66
+     R(x,y,140,58,k=='OK' and 35 or 20,k=='OK' and 87 or 40,k=='OK' and 98 or 54)
+     R(x,y+55,140,3,95,190,215)
+     local t=k=='DEL' and 'APAGAR' or k=='OK' and 'OK' or k
+     text(t,x+math.max(10,70-#t*7),y+16,24); key(x,y,140,58,'PK_'..k)
+    end
+   elseif recovery>0 then
+    local f=math.max(0,math.min(1,1-recovery/20))
+    panel(40,85,720,245); accent('ACESSO VALIDADO',64,110,30)
+    text(({'BUSCANDO SETOR','RESTABELECENDO LINK','SINCRONIZANDO CAPSULAS','RECUPERANDO SINAIS VITAIS'})[math.min(4,math.floor(f*4)+1)],64,175,20)
+    R(64,240,672,18,35,52,65); if f>0 then R(64,240,672*f,18,105,205,225) end
+    accent(string.format('%03d%%',math.floor(f*100)),64,275,26)
+   else
+    local now=os.clock()
+    for i,name in ipairs({'NERINE','LIEBE'}) do
+     local x=14+(i-1)*392; local bpm=(i==1 and 48 or 36)+math.floor(math.sin(now/5+i)*2)
+     panel(x,70,380,265); accent(name,x+14,82,28)
+     T('CRIOGENIA DESATIVADA',x+14,116,16,245,90,90)
+     text(string.format('%02d BPM',bpm),x+14,145,32)
+     T('SINAL VITAL DETECTADO',x+14,181,15,100,224,172)
+     R(x+12,205,356,112,8,20,28)
+     for k=0,10 do R(x+12+k*35,205,1,112,24,45,56) end
+     for k=0,5 do R(x+12,205+k*22,356,1,24,45,56) end
+     local prev=260; local sweep=math.floor(now*32)%350
+     for j=0,174 do local p=(j+math.floor(now*8))%math.max(12,math.floor(480/bpm)); local yy=260+(p==2 and -8 or p==3 and -40 or p==4 and 35 or p==5 and -12 or 0)
+      R(x+14+j*2,math.min(prev,yy),2,math.abs(prev-yy)+2,100,224,172); prev=yy
+     end
+     R(x+14+sweep,205,2,112,105,205,225)
+    end
    end
-   R(290,350,220,30,20,40,54); T('RETORNAR',340,356,18,185,215,230)
-   key(260,340,280,60,'PK_BACK')
+   R(14,350,772,36,23,42,54); text(unlocked and 'SAIR / BLOQUEAR ACESSO' or 'RETORNAR / CENTRAL COMMAND',28,359,19); key(14,350,772,36,'PK_BACK')
   end)
   if ok then return end
  end
