@@ -637,38 +637,38 @@ local function dashboard(s,r)
   for j=top,bottom do s.buttons[#s.buttons+1]={x=first,y=j,w=last-first+1,action=action} end
  end
  local ok=s.m.native(function(R,T,L)
-  local function label(t,x,y,z) T(t,x,y,z,185,215,230) end
+  local function label(t,x,y,z) T(t,x,y,z,205,225,235) end
   local function accent(t,x,y,z) T(t,x,y,z,ar,ag,ab) end
-  local function card(x,y,bw,bh,interactive)
-   if interactive then
-    local dx,dy=math.floor(bw*0.12),math.floor(bh*0.14)
-    x,y,bw,bh=x+dx,y+dy,bw-2*dx,bh-2*dy
-   end
-   R(x,y,bw,bh,18,35,48); R(x,y,bw,2,ar,ag,ab); R(x,y+bh-1,bw,1,40,65,78)
+  local function panel(x,y,w,h)
+   R(x,y,w,h,17,30,42); R(x,y,3,h,ar,ag,ab); R(x+3,y+h-2,w-3,2,39,61,74)
   end
+  local remaining=db.failure and math.max(0,1-(db.elapsed or 0)/600) or 1
   if full then
-   R(0,0,800,400,8,14,20); R(0,0,800,65,15,29,42); R(0,0,800,3,ar,ag,ab); L(18,10,215)
-   accent(main and 'CENTRAL COMMAND' or aegis and 'AEGIS / NX-001' or 'NETWORK / SECURITY',265,12,27)
-   label(r,265,42,16)
+   R(0,0,800,400,7,13,21); R(0,0,800,62,21,35,48); R(0,0,800,3,ar,ag,ab)
+   L(14,10,180); label(main and 'CENTRAL COMMAND' or aegis and 'AEGIS / BIOSCIENCE' or 'SECURITY / NETWORK',220,10,25)
+   accent(r..' / KORPS',220,38,16)
    if main then
-    card(16,76,768,58); accent(statusName(),30,84,23); label(string.format('TEMP %.1f C / INTEGRIDADE %d%%',v[1],v[2]),30,111,17)
-    for i,p in ipairs(pages) do local x=16+((i-1)%3)*260; local y=145+math.floor((i-1)/3)*52; card(x,y,248,44,true); label(p,x+36,y+12,18) end
-    card(16,249,378,43,true); label('LEGACY ACCESS',75,261,19); card(406,249,378,43,true); label('REPLIKAS / '..(tick-lastReply<30 and 'ONLINE' or 'OFFLINE'),465,261,17)
-    card(16,303,768,65); accent('NEXUS PRESERVATION INITIATIVE',30,309,18)
-    label('PRESERVAR / PROTEGER / SOBREVIVER',30,337,16)
+    panel(16,76,768,58); accent(statusName(),30,82,23); label(string.format('TEMP %.1f C / BIO %d%%',v[1],v[2]),30,110,17)
+    for i,p in ipairs(pages) do local x=16+((i-1)%3)*260; local y=145+math.floor((i-1)/3)*52; panel(x,y,248,44); accent(string.format('%02d',i),x+12,y+12,17); label(p,x+58,y+12,18) end
+    panel(16,249,378,43); label('LEGACY ACCESS',32,261,19); panel(406,249,378,43); label('REPLIKAS / '..(tick-lastReply<30 and 'ONLINE' or 'OFFLINE'),422,261,17)
+    panel(16,303,768,65); accent('NEXUS PRESERVATION INITIATIVE',30,309,18); label('PRESERVAR / PROTEGER / SOBREVIVER',30,337,16)
    elseif aegis then
-    local labels={'INTEGRIDADE BIOLOGICA','RAIZES','ESTABILIDADE'}; local vals={v[2],v[5],v[3]}
-    for i,l in ipairs(labels) do local y=78+(i-1)*91; card(16,y,768,80,true); label(l,88,y+10,23); accent(vals[i]..'%',600,y+9,27); R(88,y+46,624,13,35,52,65); if vals[i]>0 then R(88,y+46,624*vals[i]/100,13,ar,ag,ab) end end
+    local labels={'BIOLOGIA','RAIZES','ESTABILIDADE'}; local vals={v[2],v[5],v[3]}
+    for i,l in ipairs(labels) do local y=78+(i-1)*91; panel(16,y,768,80); label(l,32,y+9,24); accent(vals[i]..'%',610,y+9,27)
+     for k=0,19 do local on=vals[i]>k*5; R(32+k*36,y+48,30,14,on and ar or 36,on and ag or 53,on and ab or 65) end
+    end
     accent(alert and 'PRESERVACAO EM RISCO' or 'PRESERVACAO ATIVA',30,354,23)
    else
-    for i,role in ipairs(roles) do local y=78+(i-1)*65; card(16,y,768,55,true); label(role,88,y+15,24); local online=screens[role]~=nil; T(online and 'ONLINE' or 'OFFLINE',600,y+15,24,online and 100 or 245,online and 224 or 75,online and 172 or 75) end
+    for i,role in ipairs(roles) do local y=78+(i-1)*65; panel(16,y,768,55); local online=screens[role]~=nil
+     R(32,y+19,16,16,online and 100 or 245,online and 224 or 75,online and 172 or 75)
+     label(role,72,y+15,24); T(online and 'ONLINE' or 'OFFLINE',600,y+15,24,online and 100 or 245,online and 224 or 75,online and 172 or 75)
+    end
     accent(alert and 'ALERTA CRIOGENICO' or 'REDE OPERACIONAL',30,354,23)
    end
   end
-  R(16,375,768,20,8,14,20)
-  local remaining=db.failure and math.max(0,1-(db.elapsed or 0)/600) or 1
+  R(16,375,768,20,7,13,21)
+  label(db.failure and string.format('%s / %d%%',db.paused and 'PAUSADO' or 'CRIOESTASE',math.ceil(remaining*100)) or 'KORPS / LINK ATIVO',20,375,14)
   R(16,390,768,5,35,52,65); if remaining>0 then R(16,390,768*remaining,5,ar,ag,ab) end
-  label(db.failure and string.format('%s / %d%%',db.paused and 'PAUSADO' or 'CRIOESTASE',math.ceil(remaining*100)) or 'LINK ATIVO / PRESERVACAO',20,375,14)
  end,not full)
  if ok then s.dashboardSignature=signature; if main then
   for i,p in ipairs(pages) do hit(10+((i-1)%3)*260,141+math.floor((i-1)/3)*52,260,52,p) end
