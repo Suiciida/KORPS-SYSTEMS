@@ -228,7 +228,13 @@ local G=(function()
     end
     paint(R,T,L,tree);g.sync()
    end)
-   native=ok;if not ok then print(n..': '..tostring(err));prev={} end;return ok
+   native=ok
+   if not ok then
+    local msg=n..': '..tostring(err)
+    local f=fs.open('nexus_cce_error.log','w'); if f then f.writeLine(msg); f.close() end
+    print(msg);prev={}
+   end
+   return ok
   end
   q.flush=function()
    if native then native=false;prev={};return end
