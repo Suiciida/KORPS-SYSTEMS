@@ -1,9 +1,25 @@
 local gpu=assert(peripheral.find("cce_gpu"),"GPU CCExpanded nao encontrada")
-gpu.refreshSize()
-gpu.setSize(64)
-local W,H=gpu.getSize()
-gpu.setBrightness(15)
-local S=math.min(W,H)/180
+local W,H,S
+local function initGPU()
+ for i=1,30 do
+ gpu.refreshSize()
+ sleep(.2)
+ local w,h=gpu.getSize()
+ if type(w)=="number" and type(h)=="number" and w>=48 and h>=48 then
+ gpu.setSize(64)
+ sleep(.2)
+ gpu.refreshSize()
+ W,H=gpu.getSize()
+ if W>=48 and H>=48 then
+ S=math.min(W,H)/180
+ gpu.setBrightness(15)
+ return
+ end
+ end
+ end
+ error("GPU sem monitor valido: confira a conexao 3x3")
+end
+initGPU()
 local floor,abs,sin,cos,sqrt=math.floor,math.abs,math.sin,math.cos,math.sqrt
 local function clamp(x,a,b) return math.max(a,math.min(b,x)) end
 -- Each expression is a collection of matching vector paths.
@@ -137,6 +153,7 @@ local x,y,tx,ty=0,0,0,0
 local start=os.clock();local last=start
 local names={"Feliz","Muito feliz","Rindo","Piscadela","Entediado","Irritado","Bravo","Desconfiado","Surpreso","Assustado","Confuso","Envergonhado","Apaixonado","Sonolento","Triste","Travesso","Gargalhando","Desconfortavel","Satisfeito","Tontura","Bravo com lingua","Debochado com lingua","Brincalhao com lingua","Panico","Enjoado","Chorando","Paz e deboche"}
 local fixed=false
+local resetGPU=false
 local selected=1
 local function menu()
  local w,h=term.getSize()
@@ -146,7 +163,7 @@ local function menu()
  end
  put(1,"HAPPY DISPLAY / CONTROL")
  put(2,fixed and "MODO: FIXO" or "MODO: AUTOMATICO",colors.lime)
- put(3,"Atual: "..names[mood])
+ put(3,"Atual: "..names[mood].." | "..W.."x"..H)
  local count=math.max(1,h-6)
  local first=math.max(1,math.min(selected-math.floor(count/2),#names-count+1))
  for i=first,math.min(#names,first+count-1) do
@@ -154,7 +171,7 @@ local function menu()
  end
  put(h-2,"W/S ou setas: navegar")
  put(h-1,"ENTER: fixar | A: automatico")
- put(h,"HOME/END: inicio/fim")
+ put(h,"R: GPU | HOME/END: inicio/fim")
 end
 local function switch(i,t)
  from=current;mood=i;change=t
@@ -170,6 +187,7 @@ local function controls()
  elseif key==keys["end"] then selected=#names
  elseif key==keys.enter or key==keys.numPadEnter then
  fixed=true;switch(selected,os.clock()-start)
+ elseif key==keys.r then resetGPU=true
  elseif key==keys.a then
  fixed=false;local t=os.clock()-start;switch(1,t);nextMood=t+20+math.random()*25
  end
@@ -178,6 +196,7 @@ local function controls()
 end
 local function animate()
  while true do
+ if resetGPU then resetGPU=false;initGPU();rows={};menu() end
  local now=os.clock();local t=now-start;local dt=clamp(now-last,.01,.25);last=now
  if not fixed and t>=nextMood then
  if mood==1 then
