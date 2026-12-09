@@ -321,7 +321,8 @@ end
 local function line(s,y) local w=s.m.getSize(); put(s,1,y,string.rep('-',w),C.blue) end
 local function button(s,x,y,w,label,action)
  local mw,mh=s.m.getSize(); w=math.min(w,mw-x+1); if w<1 or y<1 or y>mh then return end
- put(s,x,y,string.rep(' ',w),C.white,C.gray); put(s,x,y,label:sub(1,w),C.cyan,C.gray)
+ local inset=math.min(2,math.max(0,math.floor((w-#label)/2))); local vw=w-2*inset
+ put(s,x+inset,y,string.rep(' ',vw),C.white,C.gray); put(s,x+inset+math.max(0,math.floor((vw-#label)/2)),y,label:sub(1,vw),C.cyan,C.gray)
  s.buttons[#s.buttons+1]={x=x,y=y,w=w,action=action}
 end
 local function base(s,r,heading)
@@ -367,7 +368,7 @@ local function nexus(s,r)
   local ok=s.m.native(function(R,T,L,tree)
    if full then
     R(0,0,800,400,8,14,20); R(0,0,800,52,15,29,42); R(0,0,800,3,rr,gg,bb); L(14,8,145); T('NEXUS / NX-001',190,12,22,rr,gg,bb); T('LIFE PRESERVATION',190,34,12,170,195,205)
-    R(12,62,294,282,16,29,40); R(318,62,470,282,16,29,40)
+    R(12,62,294,282,16,29,40); R(12,62,294,2,rr,gg,bb); R(318,62,470,282,16,29,40)
     T('NX-001 / BIO-SCAN',24,72,16,190,220,230)
     R(24,98,270,198,10,21,30)
     for x=34,284,25 do R(x,106,1,180,24,45,56) end
@@ -378,7 +379,7 @@ local function nexus(s,r)
     T('CRIOESTASE / NX-001',24,310,14,190,220,230)
    end
    R(24,330,270,5,35,52,65); R(24+math.floor(os.epoch('utc')/45)%230,330,40,5,rr,gg,bb)
-   R(318,62,470,282,16,29,40); T(string.format('TEMPERATURA  %.1f C',v[1]),332,72,22,rr,gg,bb)
+   R(318,62,470,282,16,29,40); R(318,62,470,2,rr,gg,bb); T(string.format('TEMPERATURA  %.1f C',v[1]),332,72,22,rr,gg,bb)
    local labels={'INTEGRIDADE BIOLOGICA','ESTABILIDADE','FLUIDO CRIOGENICO','RAIZES','ATIVIDADE CELULAR'}
    for i,label in ipairs(labels) do local y=109+(i-1)*44; T(label,332,y,14,190,220,230); T(v[i+1]..'%',710,y,14,rr,gg,bb); R(332,y+19,440,8,35,52,65); if v[i+1]>0 then R(332,y+19,440*v[i+1]/100,8,rr,gg,bb) end end
    R(12,346,776,42,15,29,42); T(statusName(),24,351,20,rr,gg,bb)
@@ -428,6 +429,34 @@ local function intrusion(s)
  center(s,h,'UNKNOWN SIGNAL // '..string.format('%04X',(tick*7919)%65536),C.red)
 end
 local function legacy(s)
+ if not unlocked and s.m.native then
+  local w,h=s.m.getSize()
+  s.buttons={}; s.pixelButtons={}
+  local function key(x,y,bw,bh,action)
+   s.pixelButtons[#s.pixelButtons+1]={x=x,y=y,w=bw,h=bh,action=action}
+   for j=math.floor(y*h/400)+1,math.min(h,math.ceil((y+bh)*h/400)) do
+    local l=math.floor(x*w/800)+1; local z=math.min(w,math.ceil((x+bw)*w/800))
+    s.buttons[#s.buttons+1]={x=l,y=j,w=z-l+1,action=action}
+   end
+  end
+  local ok=s.m.native(function(R,T,L)
+   R(0,0,800,400,8,14,20); R(0,0,800,58,15,29,42); R(0,0,800,3,95,190,215)
+   L(20,10,160); T('LEGACY / AUTENTICACAO',210,15,24,185,215,230)
+   R(180,68,440,43,15,29,42)
+   T(string.rep('* ',#entry)..string.rep('. ',8-#entry),220,78,22,95,190,215)
+   T(denied and 'ACESSO NEGADO' or 'INSIRA SUA PASS-KEY',245,116,16,denied and 245 or 185,denied and 75 or 215,denied and 75 or 230)
+   for i,k in ipairs({'1','2','3','4','5','6','7','8','9','DEL','0','OK'}) do
+    local x=100+((i-1)%3)*200; local y=140+math.floor((i-1)/3)*49
+    R(x+25,y+7,150,35,20,40,54); R(x+25,y+7,150,2,95,190,215)
+    local t=k=='DEL' and 'APAGAR' or k=='OK' and 'CONFIRMAR' or k
+    T(t,x+100-#t*6,y+15,20,185,215,230)
+    key(x,y,200,49,'PK_'..k)
+   end
+   R(290,350,220,30,20,40,54); T('RETORNAR',340,356,18,185,215,230)
+   key(260,340,280,60,'PK_BACK')
+  end)
+  if ok then return end
+ end
  local w,h=s.m.getSize(); s.buttons={}; s.pixelButtons=nil
  s.m.setPaletteColor(C.black,0x080e14); s.m.setPaletteColor(C.cyan,0xb9e6f4); s.m.setPaletteColor(C.gray,0x202d39); s.m.setPaletteColor(C.lightGray,0x789da9); s.m.setPaletteColor(C.blue,0x22566b)
  s.m.setBackgroundColor(C.black); s.m.clear()
@@ -505,10 +534,10 @@ local function dashboard(s,r)
   local function accent(t,x,y,z) T(t,x,y,z,ar,ag,ab) end
   local function card(x,y,bw,bh,interactive)
    if interactive then
-    local dx,dy=math.floor(bw*0.075),math.floor(bh*0.075)
+    local dx,dy=math.floor(bw*0.12),math.floor(bh*0.14)
     x,y,bw,bh=x+dx,y+dy,bw-2*dx,bh-2*dy
    end
-   R(x,y,bw,bh,15,29,42); R(x,y,3,bh,ar,ag,ab)
+   R(x,y,bw,bh,18,35,48); R(x,y,bw,2,ar,ag,ab); R(x,y+bh-1,bw,1,40,65,78)
   end
   if full then
    R(0,0,800,400,8,14,20); R(0,0,800,65,15,29,42); R(0,0,800,3,ar,ag,ab); L(18,10,215)
@@ -516,8 +545,8 @@ local function dashboard(s,r)
    label(r,265,42,16)
    if main then
     card(16,76,768,58); accent(statusName(),30,84,23); label(string.format('TEMP %.1f C / INTEGRIDADE %d%%',v[1],v[2]),30,111,17)
-    for i,p in ipairs(pages) do local x=16+((i-1)%3)*260; local y=145+math.floor((i-1)/3)*52; card(x,y,248,44,true); label(p,x+28,y+10,21) end
-    card(16,249,378,43,true); label('LEGACY ACCESS',58,259,21); card(406,249,378,43,true); label('REPLIKAS / '..(tick-lastReply<30 and 'ONLINE' or 'OFFLINE'),448,259,19)
+    for i,p in ipairs(pages) do local x=16+((i-1)%3)*260; local y=145+math.floor((i-1)/3)*52; card(x,y,248,44,true); label(p,x+36,y+12,18) end
+    card(16,249,378,43,true); label('LEGACY ACCESS',75,261,19); card(406,249,378,43,true); label('REPLIKAS / '..(tick-lastReply<30 and 'ONLINE' or 'OFFLINE'),465,261,17)
     card(16,303,768,65); accent('NEXUS PRESERVATION INITIATIVE',30,309,18)
     label('PRESERVAR / PROTEGER / SOBREVIVER',30,337,16)
    elseif aegis then
@@ -532,12 +561,12 @@ local function dashboard(s,r)
   R(16,384,768,5,35,52,65); R(16+math.floor(os.epoch('utc')/25)%700,384,68,5,ar,ag,ab)
  end,not full)
  if ok then s.dashboardSignature=signature; if main then
-  for i,p in ipairs(pages) do hit(16+((i-1)%3)*260,145+math.floor((i-1)/3)*52,248,44,p) end
-  hit(16,249,378,43,'PASSKEY'); hit(406,249,378,43,'REPLIKAS')
+  for i,p in ipairs(pages) do hit(10+((i-1)%3)*260,141+math.floor((i-1)/3)*52,260,52,p) end
+  hit(10,245,390,51,'PASSKEY'); hit(400,245,390,51,'REPLIKAS')
  elseif aegis then
-  for i,action in ipairs({'BIO','ROOT','STABILITY'}) do hit(16,78+(i-1)*91,768,80,action) end
+  for i,action in ipairs({'BIO','ROOT','STABILITY'}) do hit(8,73+(i-1)*91,784,90,action) end
  else
-  for i=1,#roles do hit(16,78+(i-1)*65,768,55,'LINK'..i) end
+  for i=1,#roles do hit(8,73+(i-1)*65,784,65,'LINK'..i) end
  end else s.dashboardSignature=nil; s.pixelButtons=nil end
  return ok
 end
@@ -762,7 +791,7 @@ while true do
     local dx=math.max(0,bt.x-b,b-(bt.x+bt.w-1)); local dy=math.abs(c-bt.y); local dist=dx+dy
     if dist<best then chosen=bt; best=dist end
    end
-   if px and s.pixelButtons and s.page=='HOME' then
+   if px and s.pixelButtons then
     chosen=nil
     for _,rect in ipairs(s.pixelButtons) do
      if px>=rect.x and px<rect.x+rect.w and py>=rect.y and py<rect.y+rect.h then
