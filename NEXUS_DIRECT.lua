@@ -53,6 +53,22 @@ local G=(function()
    for _,n in ipairs({'left','monitor_7','monitor_43','monitor_8'}) do local id=getId(n); assert(id,'Sem display: '..n); print(n..' OK') end
    return true
   end
+  if a[1]=='gpu-touch-direct' then
+   local ids={}
+   for _,n in ipairs({'monitor_7','monitor_43','monitor_8'}) do
+    local id=getId(n); if id then ids[n]=id; gpu.clearEvents(id) end
+   end
+   print('DirectGPU touch: Ctrl+T encerra')
+   while true do
+    for n,id in pairs(ids) do
+     for k=1,32 do
+      local ev=gpu.pollEvent(id); if not ev then break end
+      if ev.type=='mouse_click' then print(n..' '..textutils.serialize(ev,{compact=true})) end
+     end
+    end
+    sleep(0.05)
+   end
+  end
   if a[1]=='gpu-touch' then
    print('Toque nos monitores. Ctrl+T encerra.')
    while true do
@@ -204,6 +220,19 @@ local G=(function()
    gpu.updateDisplay(id)
   end
   q.flush=function() if nativeActive then nativeActive=false; prev={}; return end; local changed={}; for j,row in ipairs(rows) do local key=table.concat(row); if prev[j]~=key then changed[#changed+1]=j; m.setCursorPos(1,j); m.blit(table.unpack(row)); prev[j]=key end end; if id and #changed>0 then local ok,e=pcall(renderGPU,changed); if not ok then diagnostic(e); prev={} end end end
+  q.pollTouch=function()
+   if not id or not info then return end
+   for k=1,32 do
+    local ok,ev=pcall(gpu.pollEvent,id)
+    if not ok or not ev then return end
+    if ev.type=='mouse_click' and (ev.button==0 or ev.button==1) and type(ev.x)=='number' and type(ev.y)=='number' then
+     if ev.x>=0 and ev.x<info.pixelWidth and ev.y>=0 and ev.y<info.pixelHeight then
+      return math.floor(ev.x*w/info.pixelWidth)+1,math.floor(ev.y*h/info.pixelHeight)+1
+     end
+    end
+   end
+  end
+  if id then pcall(gpu.clearEvents,id) end
   active[n]=q; return q
  end
  return {wrap=wrap,setup=setup,flush=function(n) if active[n] then active[n].flush() end end,forget=function(n) active[n]=nil end}
@@ -668,9 +697,19 @@ local function activate()
  save(DB,db); render(); panel()
 end
 panel()
+local touchTimer=os.startTimer(0.05)
+local lastTouch={}
 while true do
  local e,a,b,c=os.pullEvent()
- if e=='timer' and a==timer then local now=os.epoch('utc'); local dt=math.max(0,(now-lastTick)/1000); lastTick=now; timer=os.startTimer(0.15); tick=tick+1; recovery=math.max(0,recovery-1)
+ if e=='timer' and a==touchTimer then
+  touchTimer=os.startTimer(0.05)
+  for r,s in pairs(screens) do
+   if r~='NEXUS' and s.m.pollTouch then
+    local x,y=s.m.pollTouch()
+    if x then os.queueEvent('nexus_gpu_touch',s.name,x,y) end
+   end
+  end
+ elseif e=='timer' and a==timer then local now=os.epoch('utc'); local dt=math.max(0,(now-lastTick)/1000); lastTick=now; timer=os.startTimer(0.15); tick=tick+1; recovery=math.max(0,recovery-1)
   if db.failure and not db.paused and (db.elapsed or 0)<600 then
    db.elapsed=math.min(600,(db.elapsed or 0)+dt*600/db.duration)
    local i=db.stage or 1
@@ -699,7 +738,12 @@ while true do
  elseif e=='peripheral' or e=='peripheral_detach' or e=='monitor_resize' then
   if e=='peripheral_detach' then for r,s in pairs(screens) do if s.name==a then screens[r]=nil end end end
   connect(); render()
- elseif e=='monitor_touch' then
+ elseif e=='monitor_touch' or e=='nexus_gpu_touch' then
+  local now=os.epoch('utc')
+  local old=lastTouch[a]
+  local duplicate=old and old.source~=e and now-old.time<250 and math.abs(old.x-b)<=2 and math.abs(old.y-c)<=2
+  if not duplicate then
+  lastTouch[a]={source=e,time=now,x=b,y=c}
   for r,s in pairs(screens) do if r~='NEXUS' and s.name==a then
    local chosen=nil; local best=2
    for _,bt in ipairs(s.buttons) do
@@ -728,5 +772,6 @@ while true do
     break
    end end
   end end; render()
+  end
  end
 end
