@@ -503,23 +503,29 @@ local function dashboard(s,r)
  local ok=s.m.native(function(R,T,L)
   local function label(t,x,y,z) T(t,x,y,z,185,215,230) end
   local function accent(t,x,y,z) T(t,x,y,z,ar,ag,ab) end
-  local function card(x,y,bw,bh) R(x,y,bw,bh,15,29,42); R(x,y,3,bh,ar,ag,ab) end
+  local function card(x,y,bw,bh,interactive)
+   if interactive then
+    local dx,dy=math.floor(bw*0.075),math.floor(bh*0.075)
+    x,y,bw,bh=x+dx,y+dy,bw-2*dx,bh-2*dy
+   end
+   R(x,y,bw,bh,15,29,42); R(x,y,3,bh,ar,ag,ab)
+  end
   if full then
    R(0,0,800,400,8,14,20); R(0,0,800,65,15,29,42); R(0,0,800,3,ar,ag,ab); L(18,10,215)
    accent(main and 'CENTRAL COMMAND' or aegis and 'AEGIS / NX-001' or 'NETWORK / SECURITY',265,12,27)
    label(r,265,42,16)
    if main then
     card(16,76,768,58); accent(statusName(),30,84,23); label(string.format('TEMP %.1f C / INTEGRIDADE %d%%',v[1],v[2]),30,111,17)
-    for i,p in ipairs(pages) do local x=16+((i-1)%3)*260; local y=145+math.floor((i-1)/3)*52; card(x,y,248,44); label(p,x+14,y+10,23) end
-    card(16,249,378,43); label('LEGACY ACCESS',30,259,22); card(406,249,378,43); label('REPLIKAS / '..(tick-lastReply<30 and 'ONLINE' or 'OFFLINE'),420,259,19)
+    for i,p in ipairs(pages) do local x=16+((i-1)%3)*260; local y=145+math.floor((i-1)/3)*52; card(x,y,248,44,true); label(p,x+28,y+10,21) end
+    card(16,249,378,43,true); label('LEGACY ACCESS',58,259,21); card(406,249,378,43,true); label('REPLIKAS / '..(tick-lastReply<30 and 'ONLINE' or 'OFFLINE'),448,259,19)
     card(16,303,768,65); accent('NEXUS PRESERVATION INITIATIVE',30,309,18)
     label('PRESERVAR / PROTEGER / SOBREVIVER',30,337,16)
    elseif aegis then
     local labels={'INTEGRIDADE BIOLOGICA','RAIZES','ESTABILIDADE'}; local vals={v[2],v[5],v[3]}
-    for i,l in ipairs(labels) do local y=78+(i-1)*91; card(16,y,768,80); label(l,32,y+10,23); accent(vals[i]..'%',650,y+9,27); R(32,y+46,736,13,35,52,65); if vals[i]>0 then R(32,y+46,736*vals[i]/100,13,ar,ag,ab) end end
+    for i,l in ipairs(labels) do local y=78+(i-1)*91; card(16,y,768,80,true); label(l,88,y+10,23); accent(vals[i]..'%',600,y+9,27); R(88,y+46,624,13,35,52,65); if vals[i]>0 then R(88,y+46,624*vals[i]/100,13,ar,ag,ab) end end
     accent(alert and 'PRESERVACAO EM RISCO' or 'PRESERVACAO ATIVA',30,354,23)
    else
-    for i,role in ipairs(roles) do local y=78+(i-1)*65; card(16,y,768,55); label(role,36,y+15,24); local online=screens[role]~=nil; T(online and 'ONLINE' or 'OFFLINE',600,y+15,24,online and 100 or 245,online and 224 or 75,online and 172 or 75) end
+    for i,role in ipairs(roles) do local y=78+(i-1)*65; card(16,y,768,55,true); label(role,88,y+15,24); local online=screens[role]~=nil; T(online and 'ONLINE' or 'OFFLINE',600,y+15,24,online and 100 or 245,online and 224 or 75,online and 172 or 75) end
     accent(alert and 'ALERTA CRIOGENICO' or 'REDE OPERACIONAL',30,354,23)
    end
   end
