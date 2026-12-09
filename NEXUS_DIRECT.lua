@@ -471,7 +471,48 @@ local function emergency(s,w,h,v)
  center(s,mid+1,'TEMPO LIMITE ESGOTADO',C.red)
  center(s,mid+3,string.format('TEMP %.1f C | INTEGRIDADE %d%%',v[1],v[2]),C.white)
 end
+local repairStep,repairFeedback,repairUntil=0,'',0
+local repairQuestions={
+ {'SINCRONIA TERMICA','COMPLETE A SEQUENCIA','2 / 4 / 8 / 16 / ?',{'24','32','30','64'},2},
+ {'DECODIFICACAO HEX','A=41  B=42  C=43  D=44','42 41 44',{'BAD','DAB','ABC','CAB'},1},
+ {'BALANCEAMENTO','TOTAL NECESSARIO: 100','CANAL A: 35 / B: 25 / C: ?',{'30','45','40','50'},3},
+ {'ROTEAMENTO','A > C / C > B / B > D','QUAL A ROTA DE A A D?',{'ABCD','ADCB','ACDB','ACBD'},4},
+ {'VALIDACAO BINARIA','PESOS: 8 / 4 / 2 / 1','CODIGO: 1011',{'11','13','9','10'},1},
+ {'REINTEGRACAO','APLIQUE A ORDEM INVERSA','NX / 01 / BIO',{'01 BIO NX','BIO 01 NX','NX BIO 01','BIO NX 01'},2}
+}
+local function repairHit(s,x,y,w,h,a)
+ local sw,sh=s.m.getSize()
+ s.pixelButtons=s.pixelButtons or {}; s.pixelButtons[#s.pixelButtons+1]={x=x,y=y,w=w,h=h,action=a}
+ for j=math.floor(y*sh/400)+1,math.min(sh,math.ceil((y+h)*sh/400)) do local l=math.floor(x*sw/800)+1; s.buttons[#s.buttons+1]={x=l,y=j,w=math.max(1,math.ceil((x+w)*sw/800)-l+1),action=a} end
+end
+local function repairScreen(s)
+ s.buttons={}; s.pixelButtons={}
+ local q=repairQuestions[repairStep]; local now=os.clock()
+ local function hit(x,y,w,h,a) repairHit(s,x,y,w,h,a) end
+ if s.m.native then
+  local ok=s.m.native(function(R,T,L)
+   local function txt(t,x,y,z) T(t,x,y,z,225,235,240) end
+   local function red(t,x,y,z) T(t,x,y,z,245,90,100) end
+   R(0,0,800,400,12,9,15); R(0,0,800,55,45,20,28); L(14,8,140); red('RECUPERACAO NX-001',180,12,20)
+   local remain=math.max(0,db.duration*(1-db.elapsed/600))
+   red(string.format('%02d:%02d',math.floor(remain/60),math.floor(remain)%60),650,12,20)
+   for i=1,#repairQuestions do R(20+(i-1)*128,63,115,6,i<repairStep and 70 or 130,i<repairStep and 205 or 45,i<repairStep and 150 or 55) end
+   R(20,82,760,124,28,20,30); red(q[1],32,92,20); txt(q[2],32,132,15); txt(q[3],32,165,15)
+   for i,v in ipairs(q[4]) do local x=20+(i-1)%2*390; local y=220+math.floor((i-1)/2)*55; R(x,y,370,46,48,28,38); txt(v,x+15,y+12,18); hit(x,y,370,46,'FIX_'..i) end
+   red(now<repairUntil and repairFeedback or ('ETAPA '..repairStep..' / '..#repairQuestions),24,340,15)
+   R(580,333,200,50,55,30,40); txt('VOLTAR',600,348,15); hit(580,333,200,50,'FIX_BACK')
+  end)
+  if ok then return end
+ end
+ local w,h=base(s,'NEXUS','RECUPERACAO'); put(s,2,5,q[1],C.red); put(s,2,7,q[2],C.white); put(s,2,9,q[3],C.white)
+ for i,v in ipairs(q[4]) do button(s,2,10+i*2,w-2,v,'FIX_'..i) end
+ button(s,2,h-4,w-2,'VOLTAR','FIX_BACK')
+end
 local function nexus(s,r)
+ if r=='NEXUS' then
+  if not db.failure or db.elapsed>=600 then repairStep=0 end
+  if repairStep>0 then s.nativeSignature=nil; repairScreen(s); return end
+ end
  if s.m.native then
   local v=values(); local alert=db.failure; local rr,gg,bb=95,190,215; if alert then rr,gg,bb=245,65,65 end
   local progress=alert and math.max(0,math.min(1,(db.elapsed or 0)/600)) or 0
@@ -482,6 +523,7 @@ local function nexus(s,r)
    local w,h=s.m.getSize(); s.pixelButtons={{x=650,y=8,w=138,h=36,action='HOME'}}
    for y=1,math.max(1,math.ceil(44*h/400)) do s.buttons[#s.buttons+1]={x=math.floor(650*w/800)+1,y=y,w=math.ceil(138*w/800),action='HOME'} end
   end
+  if r=='NEXUS' and alert and db.elapsed<600 then repairHit(s,24,298,270,32,'FIX_START') end
   local ok=s.m.native(function(R,T,L,tree)
    if full then
     R(0,0,800,400,8,14,20); R(0,0,800,52,15,29,42); R(0,0,800,3,rr,gg,bb); L(14,8,145); T('NEXUS / NX-001',190,12,22,rr,gg,bb); T('LIFE PRESERVATION',190,34,12,170,195,205)
@@ -496,6 +538,7 @@ local function nexus(s,r)
     T('AMOSTRA BIOLOGICA',36,278,12,170,195,205)
     T(string.format('BIO-SCAN / %d%%',math.ceil((1-progress)*100)),24,310,14,190,220,230)
    end
+   if r=='NEXUS' and alert and db.elapsed<600 then R(24,298,270,32,75,25,35); T('CORRIGIR FALHA',32,305,15,255,190,195) end
    R(24,330,270,5,35,52,65); R(24+math.floor(os.epoch('utc')/45)%230,330,40,5,rr,gg,bb)
    R(318,62,470,282,16,29,40); R(318,62,470,2,rr,gg,bb); T(string.format('TEMPERATURA  %.1f C',v[1]),332,72,22,rr,gg,bb)
    local labels={'INTEGRIDADE BIOLOGICA','ESTABILIDADE','FLUIDO CRIOGENICO','RAIZES','ATIVIDADE CELULAR'}
@@ -526,6 +569,7 @@ local function nexus(s,r)
   put(s,2,h-5,string.format('RESTANTE: %02d:%02d / %02d:%02d',math.floor(math.max(0,db.duration*(1-db.elapsed/600))/60),math.floor(math.max(0,db.duration*(1-db.elapsed/600))%60),math.floor(db.duration/60),math.floor(db.duration%60)),C.cyan)
  end
  center(s,h-3,'CRIOESTASE: '..statusName(),status)
+ if r=='NEXUS' and db.failure and db.elapsed<600 then button(s,2,h-4,w-2,'CORRIGIR FALHA','FIX_START') end
  if r=='NEXUS' and db.failure and db.elapsed>=600 then emergency(s,w,h,v) end
 end
 local pages={'NEXUS','AEGIS','ARQUIVOS','PESSOAL','PESQUISAS','SISTEMA'}
@@ -1122,7 +1166,7 @@ while true do
   local duplicate=old and old.source~=e and now-old.time<250 and math.abs(old.x-b)<=2 and math.abs(old.y-c)<=2
   if not duplicate then
   lastTouch[a]={source=e,time=now,x=b,y=c}
-  for r,s in pairs(screens) do if r~='NEXUS' and s.name==a then
+  for r,s in pairs(screens) do if s.name==a then
    local chosen=nil; local best=2
    for _,bt in ipairs(s.buttons) do
     local dx=math.max(0,bt.x-b,b-(bt.x+bt.w-1)); local dy=math.abs(c-bt.y); local dist=dx+dy
@@ -1140,7 +1184,18 @@ while true do
    for _,bt in ipairs(s.buttons) do if bt==chosen then
     s.dashboardSignature=nil
     local mode=tonumber(bt.action:match('^MODE(%d)$'))
-    if r=='TERMINAL 02' and bt.action:sub(1,6)=='LOGIN_' then
+    if r=='NEXUS' then
+     if db.failure and db.elapsed<600 then
+      if bt.action=='FIX_START' then repairStep=1; repairFeedback=''; repairUntil=0
+      elseif bt.action=='FIX_BACK' then repairStep=0
+      elseif repairStep>0 and bt.action:match('^FIX_%d$') then
+       if tonumber(bt.action:sub(5))==repairQuestions[repairStep][4+1] then
+        repairStep=repairStep+1; repairFeedback='VALIDADO'; repairUntil=os.clock()+1
+        if repairStep>#repairQuestions then repairStep=0; db.failure=false; db.paused=false; db.elapsed=0; db.stage=1; db.mode=1; log('NX-001: recuperacao manual concluida.'); save(DB,db) end
+       else repairFeedback='INCORRETO / TENTE NOVAMENTE'; repairUntil=os.clock()+2 end
+      end
+     end
+    elseif r=='TERMINAL 02' and bt.action:sub(1,6)=='LOGIN_' then
      local k=bt.action:sub(7)
      if k=='LOCK' then logged=false; loginEntry=''; access(false); s.page='HOME'
      elseif s.page=='SISTEMA' and not logged then
