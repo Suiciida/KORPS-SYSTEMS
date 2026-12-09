@@ -618,7 +618,7 @@ local function legacy(s)
      T('ERRO CRITICO',170,100,32,255,flash and 85 or 170,100)
      T('NERINE E LIEBE EM PERIGO',65,165,16,255,195,195)
      text('FALHA NA PRESERVACAO',65,205,16)
-     text('INICIANDO DESCONGELAMENTO FORCADO',65,245,15)
+     text('INICIANDO DESPERTAR FORCADO',65,245,15)
      for k=1,6 do local yy=75+(math.floor(now*53)+k*47)%245; R(25,yy,15+(k*13)%50,2,160,35,45) end
     else
      for i,name in ipairs({'NERINE','LIEBE'}) do
@@ -629,7 +629,7 @@ local function legacy(s)
       if danger then rr,gg,bb=245,75,85 elseif revive then rr,gg,bb=240,185,95 elseif awake then rr,gg,bb=100,224,172 end
       panel(x,70,380,265); accent(name,x+14,82,23)
       R(x+340,84,12,12,rr,gg,bb)
-      T(thaw and 'DEGELO FORCADO' or silence and 'SEM RESPOSTA' or revive and 'RECUPERACAO' or awake and 'ACORDADO' or 'CRIOSTASE ESTAVEL',x+14,116,15,rr,gg,bb)
+      T(thaw and 'DESPERTAR FORCADO' or silence and 'SEM RESPOSTA' or revive and 'RECUPERACAO' or awake and 'ESTAVEL' or 'CRIOSTASE ESTAVEL',x+14,116,15,rr,gg,bb)
       text((revive or awake) and string.format('%02d BPM',bpm) or '-- BPM',x+14,145,23)
       T(thaw and string.format('PROTOCOLO / %d%%',math.floor(progress*100)) or silence and 'SEM SINAIS VITAIS' or revive and 'SINAL VITAL FRACO' or awake and 'SINAL ESTABILIZADO' or 'PRESERVACAO ATIVA',x+14,181,15,rr,gg,bb)
       R(x+12,205,356,112,8,20,28)
