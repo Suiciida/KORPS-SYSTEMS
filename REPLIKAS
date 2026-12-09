@@ -982,7 +982,7 @@ local function enrollNew()
    table.sort(sides,function(a,b) return a.count<b.count end)
    local success,why=false,'Nenhuma GPU disponivel'
    for _,s in ipairs(sides) do
-    local v={gpuCoords(pos)}; v.side=s.side
+    local v={table.unpack(pos)}; v.side=s.side
     success,why=pcall(G.bind,n,v)
     if success then break end
    end
@@ -1078,9 +1078,97 @@ local function rebalanceGPU()
  print('Numeracao das capsulas preservada.')
  read()
 end
+local function syncInfrastructure()
+ local positions={}
+ for _,p in ipairs(scanned) do
+  local used=false
+  for _,v in pairs(G.cfg) do
+   if v[1]==p[1] and v[2]==p[2] and v[3]==p[3] and v[4]==p[4] then used=true; break end
+  end
+  if not used then positions[#positions+1]=p end
+ end
+ local available={}
+ for _,n in ipairs(miniNames()) do if not G.cfg[n] then available[n]=true end end
+ local total=0; for _ in pairs(available) do total=total+1 end
+ header('SINCRONIZAR DIRECTGPU')
+ print('Posicoes livres: '..#positions)
+ print('Monitores sem GPU: '..total)
+ print('Toque na tela destacada para confirmar.')
+ print('ENTER inicia | BACKSPACE cancela')
+ if #positions==0 or total==0 then read(); return end
+ while true do local _,k=os.pullEvent('key'); if k==keys.backspace or k==keys.escape then return elseif k==keys.enter then break end end
+ setupPaused=true; touchPick=true
+ local tempGPU,tempId
+ local added,failed=0,0
+ local ok,err=pcall(function()
+  for i,p in ipairs(positions) do
+   if total==0 then break end
+   local reserved=G.cfg[MAIN] and G.cfg[MAIN].side or 'front'
+   local sides={}
+   for _,side in ipairs(G.names()) do
+    if side~=reserved then
+     local g=peripheral.wrap(side); local good,ids=pcall(g.listDisplays)
+     if good then sides[#sides+1]={name=side,g=g,count=#ids} end
+    end
+   end
+   table.sort(sides,function(a,b) return a.count<b.count end)
+   local chosen
+   for _,s in ipairs(sides) do
+    local good,id=pcall(s.g.createDisplayAt,gpuCoords(p))
+    if good and type(id)=='number' then tempGPU,tempId,chosen=s.g,id,s.name; break end
+   end
+   if not chosen then failed=failed+1
+   else
+    header('SINCRONIZAR '..i..' / '..#positions)
+    print('Localize a tela azul: '..table.concat(p,' '))
+    print('ENTER libera toque | BACKSPACE encerra')
+    tempGPU.clear(tempId,10,80,180)
+    tempGPU.drawText(tempId,'KORPS / SYNC',4,8,255,255,255,'DejaVu Sans',14,'bold')
+    tempGPU.drawText(tempId,tostring(i),12,30,255,255,255,'DejaVu Sans',30,'bold')
+    tempGPU.updateDisplay(tempId)
+    while true do
+     local _,k=os.pullEvent('key')
+     if k==keys.backspace or k==keys.escape then return end
+     if k==keys.enter then break end
+    end
+    tempGPU.removeDisplay(tempId); tempGPU,tempId=nil,nil
+    print('Toque na tela que estava azul.')
+    local n
+    while true do
+     local e,k=os.pullEvent()
+     if e=='key' and (k==keys.backspace or k==keys.escape) then return end
+     if e=='monitor_touch' and available[k] then n=k; break end
+    end
+    local cap=tonumber(links[n])
+    if not cap then
+     local used={}; for _,v in pairs(links) do used[tonumber(v) or 0]=true end
+     for j=1,capsuleCount() do if not used[j] then cap=j; break end end
+    end
+    if cap then
+     local v={table.unpack(p)}; v.side=chosen
+     local good,why=pcall(G.bind,n,v)
+     if good then
+      links[n]=tostring(cap); saveLinks()
+      available[n]=nil; total=total-1; added=added+1
+      G.forget(n); miniGPU[n]=nil; miniCache[n]=nil
+      setupAck[n]=os.epoch('utc')+3000
+     else failed=failed+1; gpuLog(n,'sync',why) end
+    else failed=failed+1 end
+   end
+  end
+ end)
+ if tempGPU and tempId then pcall(tempGPU.removeDisplay,tempId) end
+ setupPaused=false; touchPick=false
+ header('SINCRONIZACAO DIRECTGPU')
+ print('Novos displays: '..added)
+ print('Falhas: '..failed)
+ if not ok then print(tostring(err)) end
+ print('Vinculos anteriores preservados.')
+ read()
+end
 local function infrastructure()
  while true do
-  local a=menu('INFRAESTRUTURA / '..#scanned..' MONITORES',{'Escanear sala criogenica','Banco de monitores','Diagnostico DirectGPU','Identificar posicoes','Vincular por toque','Assistente DirectGPU','Vinculacao sequencial GPU','Reiniciar monitores','Vincular somente novos monitores','Rebalancear GPUs','Voltar'})
+  local a=menu('INFRAESTRUTURA / '..#scanned..' MONITORES',{'Escanear sala criogenica','Banco de monitores','Diagnostico DirectGPU','Identificar posicoes','Vincular por toque','Assistente DirectGPU','Vinculacao sequencial GPU','Reiniciar monitores','Vincular somente novos monitores','Rebalancear GPUs','Sincronizar infraestrutura DirectGPU','Voltar'})
   if a==1 then if commands and commands.getBlockInfos and commands.getBlockInfo then local ok,e=pcall(scanRoom); if not ok then header('FALHA DE SCAN'); print(e); read() end else header('API Commands ausente'); read() end
   elseif a==2 then
    local opts={}; for i,c in ipairs(scanned) do opts[i]=string.format('%02d | %d %d %d | %s',i,c[1],c[2],c[3],c[4]) end; opts[#opts+1]='Voltar'
@@ -1121,6 +1209,7 @@ local function infrastructure()
   elseif a==8 then restartMonitors()
   elseif a==9 then enrollNew()
   elseif a==10 then rebalanceGPU()
+  elseif a==11 then syncInfrastructure()
   else return end
  end
 end
