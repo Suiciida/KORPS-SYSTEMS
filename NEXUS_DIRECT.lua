@@ -167,7 +167,66 @@ local G=(function()
   elseif a[1]=='gpu-off' then local n=a[2]; if cfg[n] and gpu then local c=cfg[n]; for _,id in ipairs(gpu.listDisplays()) do local i=gpu.getDisplayInfo(id); if i.x==c[1] and i.y==c[2] and i.z==c[3] and i.facing==c[4] then gpu.removeDisplay(id) end end end; cfg[n]=nil; save(); return true end
  end
  local renderStatus={}
+ local function cceWrap(n)
+  local g=assert(peripheral.wrap(n)); g.setSize(64); g.sync(); g.refreshSize()
+  local _,_,pw,ph=g.getSize()
+  if not pw or pw<1 or not ph or ph<1 then error("CCE sem monitor: "..n) end
+  local w,h=math.floor(pw/6),math.floor(ph/8)
+  local q,rows,prev,pal={},{},{},{}
+  local x,y,fg,bg=1,1,'0','f'
+  local function col(r,g,b) return r*65536+g*256+b end
+  local function color(k) return pal[k] or (k=='f' and 0x080e14 or 0xffffff) end
+  local function rect(x,y,w,h,c)
+   x,y,w,h=math.floor(x),math.floor(y),math.floor(w),math.floor(h)
+   if x<0 then w=w+x;x=0 end; if y<0 then h=h+y;y=0 end
+   w=math.min(w,pw-x);h=math.min(h,ph-y)
+   if w>0 and h>0 then g.filledRectangle(x+1,y+1,w,h,c) end
+  end
+  local function txt(t,x,y,size,c,maxw)
+   t=displayText(t):upper(); local z=math.max(1,math.floor(size/8))
+   local aw=math.min(maxw or pw-x,pw-x)
+   while z>1 and #t*6*z>aw do z=z-1 end
+   t=t:sub(1,math.max(0,math.floor(aw/(6*z))))
+   for i=1,#t do local f=font5[t:sub(i,i)] or font5['-']
+    if t:sub(i,i)~=' ' then for j=1,7 do local k=0; while k<5 do
+     if bit32.band(f[j],2^(4-k))~=0 then local a=k; repeat k=k+1 until k>=5 or bit32.band(f[j],2^(4-k))==0; rect(x+((i-1)*6+a)*z,y+(j-1)*z,(k-a)*z,z,c)
+     else k=k+1 end
+    end end end
+   end
+  end
+  q.getSize=function() return w,h end
+  q.setTextScale=function() end
+  q.setCursorPos=function(a,b) x,y=a,b end
+  q.setTextColor=function(c) fg=colors.toBlit(c) end
+  q.setBackgroundColor=function(c) bg=colors.toBlit(c) end
+  q.setPaletteColor=function(c,r,g,b) local k=colors.toBlit(c); local v=g and col(math.floor(r*255),math.floor(g*255),math.floor(b*255)) or r; if pal[k]~=v then pal[k]=v;prev={} end end
+  q.clear=function() for j=1,h do rows[j]={string.rep(' ',w),string.rep(fg,w),string.rep(bg,w)} end end
+  q.write=function(t) t=tostring(t); if rows[y] then local a=math.max(1,x);local b=math.min(w,x+#t-1);if b>=a then for i,v in ipairs({t,string.rep(fg,#t),string.rep(bg,#t)}) do rows[y][i]=rows[y][i]:sub(1,a-1)..v:sub(a-x+1,b-x+1)..rows[y][i]:sub(b+1) end end end;x=x+#t end
+  local native=false
+  q.native=function(paint,partial)
+   local ok,err=pcall(function()
+    local function R(x,y,w,h,r,g,b) rect(x*pw/800,y*ph/400,math.max(1,w*pw/800),math.max(1,h*ph/400),col(r,g,b)) end
+    local function T(t,x,y,size,r,g,b) txt(t,math.floor(x*pw/800),math.floor(y*ph/400),math.max(8,size*ph/400),col(r,g,b)) end
+    local function L(x,y,w) T('KORPS',x,y,32,230,245,255) end
+    if not partial then rect(0,0,pw,ph,0x080e14) end
+    paint(R,T,L);g.sync()
+   end)
+   native=ok;if not ok then print(n..': '..tostring(err));prev={} end;return ok
+  end
+  q.flush=function()
+   if native then native=false;prev={};return end
+   local changed=false
+   for j,row in ipairs(rows) do local key=table.concat(row);if prev[j]~=key then
+    local k=1;while k<=w do local b=row[3]:sub(k,k);local z=k;while z<w and row[3]:sub(z+1,z+1)==b do z=z+1 end;rect((k-1)*6,(j-1)*8,(z-k+1)*6,8,color(b));k=z+1 end
+    k=1;while k<=w do local f=row[2]:sub(k,k);local z=k;while z<w and row[2]:sub(z+1,z+1)==f do z=z+1 end;txt(row[1]:sub(k,z),(k-1)*6,(j-1)*8,8,color(f),(z-k+1)*6);k=z+1 end
+    prev[j]=key;changed=true
+   end end
+   if changed then g.sync() end
+  end
+  q.clear();active[n]=q;return q
+ end
  local function wrap(n)
+  if n:match('^cce_gpu_') then return cceWrap(n) end
   local m=peripheral.wrap(n); if not m then return end
   local w,h=m.getSize(); local rows,prev={},{}; local x,y=1,1; local fg,bg='0','f'; local palette={}; local id,info; local ok,a,b=pcall(getId,n); if ok then id,info=a,b else print('GPU '..n..': '..tostring(a)) end
   local function rgb(c) local v=palette[c]; if not v then local r,g,b=m.getPaletteColor(colors.fromBlit(c)); v={math.floor(r*255+.5),math.floor(g*255+.5),math.floor(b*255+.5)} end; return table.unpack(v) end
@@ -262,7 +321,7 @@ local function save(path,v)
 end
 local roles={'NEXUS','TERMINAL 01','TERMINAL 02','TERMINAL 03'}
 -- Fixed network: never assign roles by discovery order.
-local config={NEXUS='left',['TERMINAL 01']='monitor_48',['TERMINAL 02']='monitor_43',['TERMINAL 03']='monitor_47'}
+local config={NEXUS='left',['TERMINAL 01']='cce_gpu_2',['TERMINAL 02']='cce_gpu_1',['TERMINAL 03']='cce_gpu_0'}
 save(CFG,config)
 local states={'ESTAVEL','DORMENTE','DESPERTANDO','INSTAVEL','CRITICO'}
 local profiles={{-196,99,98,94,100,8},{-198,99,100,96,100,2},{-170,97,82,90,98,45},{-145,85,55,65,87,68},{-90,60,20,30,62,90}}
@@ -309,11 +368,12 @@ openLink()
 local function connect()
  for _,r in ipairs(roles) do
   local n=config[r]; local old=screens[r]
-  if n and peripheral.isPresent(n) and peripheral.getType(n)=='monitor' and peripheral.call(n,'isColor') then
+  if n and peripheral.isPresent(n) and (peripheral.getType(n)=='cce_gpu' or (peripheral.getType(n)=='monitor' and peripheral.call(n,'isColor'))) then
    if not old then
-    local m=G.wrap(n); m.setTextScale(0.5)
+    local ok,m=pcall(G.wrap,n); if ok and m then m.setTextScale(0.5)
     m.setPaletteColor(C.black,0x080e14); m.setPaletteColor(C.gray,0x202d39); m.setPaletteColor(C.lightGray,0x789da9); m.setPaletteColor(C.cyan,0xb9e6f4); m.setPaletteColor(C.blue,0x22566b); m.setPaletteColor(C.lime,0x64e0ac)
     screens[r]={m=m,name=n,page='HOME',buttons={},offset=0}
+    else print(n..': '..tostring(m)) end
    end
   else screens[r]=nil end
  end
@@ -782,9 +842,13 @@ while true do
  elseif e=='peripheral' or e=='peripheral_detach' or e=='monitor_resize' then
   if e=='peripheral_detach' then for r,s in pairs(screens) do if s.name==a then screens[r]=nil end end end
   connect(); render()
- elseif e=='monitor_touch' or e=='nexus_gpu_touch' then
+ elseif e=='monitor_touch' or e=='nexus_gpu_touch' or e=='cce_monitor_touch' then
   local px,py
-  if e=='nexus_gpu_touch' then
+  if e=='cce_monitor_touch' then
+   local pw,ph=a=='cce_gpu_1' and 320 or 192,a=='cce_gpu_1' and 192 or 128
+   px,py=(b-1)*800/pw,(c-1)*400/ph
+   for _,s in pairs(screens) do if s.name==a then b=math.floor((b-1)/6)+1;c=math.floor((c-1)/8)+1;break end end
+  elseif e=='nexus_gpu_touch' then
    px,py=b,c
    for _,s in pairs(screens) do if s.name==a then local w,h=s.m.getSize(); b=math.floor(px*w/800)+1; c=math.floor(py*h/400)+1; break end end
   end
