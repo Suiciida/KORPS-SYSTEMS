@@ -1,77 +1,163 @@
-local gpu = peripheral.find('cce_gpu')
-assert(gpu, 'GPU CCExpanded nao encontrada')
-local RES = 64
-local FRAME = 0.05
-local function waitScreen()
-  for i=1,30 do
-    gpu.refreshSize(); sleep(0.2)
-    local w,h = gpu.getSize()
-    if w and h and w>=48 and h>=48 then return end
-  end
-  error('Conecte os monitores 3x3 a GPU')
-end
-waitScreen()
-gpu.setSize(RES)
-local W,H = gpu.getSize()
+local gpu=assert(peripheral.find("cce_gpu"),"GPU CCExpanded nao encontrada")
+gpu.refreshSize()
+gpu.setSize(64)
+local W,H=gpu.getSize()
 gpu.setBrightness(15)
-local S = math.min(W,H)/200
-local function rect(x,y,w,h)
-  x,y=math.floor(x+0.5),math.floor(y+0.5)
-  w,h=math.max(1,math.floor(w+0.5)),math.max(1,math.floor(h+0.5))
-  if x<1 then w=w+x-1;x=1 end
-  if y<1 then h=h+y-1;y=1 end
-  w,h=math.min(w,W-x+1),math.min(h,H-y+1)
-  if w>0 and h>0 then gpu.filledRectangle(x,y,w,h,255,255,255) end
+local S=math.min(W,H)/180
+local floor,abs,sin,cos,sqrt=math.floor,math.abs,math.sin,math.cos,math.sqrt
+local function clamp(x,a,b) return math.max(a,math.min(b,x)) end
+-- Each expression is a collection of matching vector paths.
+-- Coordinates are normalized to the face, not the monitor.
+local function path(points,r) return {points=points,r=r or 3} end
+local function curve(a,b,c,d,r)
+ local p={}
+ for i=0,16 do local t=i/16;local u=1-t
+ p[#p+1]={u^3*a[1]+3*u*u*t*b[1]+3*u*t*t*c[1]+t^3*d[1],u^3*a[2]+3*u*u*t*b[2]+3*u*t*t*c[2]+t^3*d[2]} end
+ return path(p,r)
 end
-local function ellipse(x,y,rx,ry)
-  rx,ry=math.max(1,rx),math.max(1,ry)
-  for yy=math.ceil(y-ry),math.floor(y+ry) do
-    local r=rx*math.sqrt(math.max(0,1-((yy-y)/ry)^2))
-    rect(x-r,yy,2*r+1,1)
-  end
+local function oval(x,y,rx,ry,r)
+ local p={} for i=0,32 do local a=i*math.pi/16;p[#p+1]={x+rx*cos(a),y+ry*sin(a)} end
+ return path(p,r)
 end
-local function stroke(x1,y1,x2,y2,x3,y3,r)
-  local n=math.max(8,math.ceil((math.abs(x3-x1)+math.abs(y2-y1)+math.abs(y3-y2))/math.max(1,r)))
-  for i=0,n do
-    local t=i/n;local u=1-t
-    ellipse(u*u*x1+2*u*t*x2+t*t*x3,u*u*y1+2*u*t*y2+t*t*y3,r,r)
-  end
+local function line(x,y,X,Y,r) return path({{x,y},{X,Y}},r) end
+local function eye(x,kind)
+ if kind=="arc" then return curve({x-10,-23},{x-5,-39},{x+5,-39},{x+10,-23},3) end
+ if kind=="closed" then return curve({x-10,-29},{x-4,-20},{x+5,-20},{x+10,-29},3) end
+ if kind=="flat" then return line(x-10,-27,x+10,-27,3) end
+ if kind=="wink" then return path({{x+9,-36},{x-8,-27},{x+9,-20}},3) end
+ if kind=="wide" then return oval(x,-27,8,13,2.5) end
+ if kind=="heart" then return path({{x,-17},{x-11,-29},{x-10,-36},{x-5,-39},{x,-34},{x+5,-39},{x+10,-36},{x+11,-29},{x,-17}},3) end
+ if kind=="cross" then return path({{x-8,-35},{x+8,-19},{x,-27},{x+8,-35},{x-8,-19}},3) end
+ if kind=="angry" then local s=x<0 and 1 or -1;return line(x-6*s,-35,x+6*s,-23,5) end
+ return line(x,-34,x+1,-23,5)
 end
-local moods={{1,1,0},{1.35,.8,0},{-.65,.65,1},{.12,.3,0},{.8,1.25,0}}
-local mood=1
-local smile,eye,anger=1,1,0
-local look,vertical,tx,ty=0,0,0,0
-local nextMood,nextLook,nextBlink=8,1,2
+local function mouth(kind)
+ if kind=="open" or kind=="laugh" then
+ local p=curve({-31,4},{-17,40},{20,40},{31,3},3)
+ local q=curve({31,3},{12,11},{-12,11},{-31,4},3)
+ for i=2,#q.points do p.points[#p.points+1]=q.points[i] end
+ return p
+ end
+ if kind=="o" then return oval(0,19,9,14,3) end
+ if kind=="yawn" then return oval(0,19,14,19,3) end
+ if kind=="sad" then return curve({-23,25},{-13,4},{14,4},{23,25},3) end
+ if kind=="flat" then return line(-22,18,22,17,3) end
+ if kind=="smirk" then return curve({-29,16},{-7,33},{20,23},{30,0},3) end
+ if kind=="wave" then return path({{-27,20},{-18,11},{-9,22},{0,12},{9,22},{18,11},{27,20}},3) end
+ if kind=="tiny" then return curve({-12,13},{-5,24},{6,24},{12,12},3) end
+ if kind=="grit" then return path({{-25,10},{25,10},{25,26},{-25,26},{-25,10}},3) end
+ return curve({-31,4},{-19,37},{19,39},{31,1},3.5)
+end
+local specs={
+ {"happy","normal","normal","smile",30},
+ {"delighted","arc","arc","open",15},
+ {"laugh","arc","arc","laugh",8},
+ {"wink","normal","wink","smirk",7},
+ {"bored","flat","flat","flat",4},
+ {"annoyed","angry","angry","flat",3},
+ {"angry","angry","angry","sad",2},
+ {"suspicious","flat","normal","smirk",4},
+ {"surprised","wide","wide","o",3},
+ {"scared","wide","wide","grit",1},
+ {"confused","normal","wide","wave",3},
+ {"shy","arc","arc","tiny",3},
+ {"love","heart","heart","smile",2},
+ {"sleepy","closed","closed","yawn",3},
+ {"sad","normal","normal","sad",2},
+ {"mischief","normal","flat","smirk",4},
+ {"guffaw","arc","arc","laugh",3},
+ {"uneasy","wink","wink","wave",1},
+ {"content","closed","closed","tiny",4},
+ {"dizzy","cross","cross","wave",1}
+}
+local function resample(p,n)
+ local lengths={0};local total=0
+ for i=2,#p.points do local a,b=p.points[i-1],p.points[i];total=total+sqrt((a[1]-b[1])^2+(a[2]-b[2])^2);lengths[i]=total end
+ local out={};local j=2
+ for i=0,n-1 do local d=total*i/(n-1)
+ while j<#lengths and lengths[j]<d do j=j+1 end
+ local a,b=p.points[j-1],p.points[j];local f=(d-lengths[j-1])/math.max(.0001,lengths[j]-lengths[j-1])
+ out[#out+1]={a[1]+(b[1]-a[1])*f,a[2]+(b[2]-a[2])*f} end
+ return {points=out,r=p.r}
+end
+local faces={};local weight=0
+for i,v in ipairs(specs) do
+ faces[i]={resample(eye(-27,v[2]),24),resample(eye(27,v[3]),24),resample(mouth(v[4]),48)}
+ weight=weight+v[5]
+end
+-- Scanline rasterizer: merge overlapping white spans before GPU calls.
+local rows={}
+local function disk(x,y,r)
+ for yy=math.max(1,math.ceil(y-r)),math.min(H,floor(y+r)) do
+ local dx=sqrt(math.max(0,r*r-(yy-y)^2))
+ local l,h=math.max(1,math.ceil(x-dx)),math.min(W,floor(x+dx))
+ if l<=h then local row=rows[yy] or {};rows[yy]=row;row[#row+1]={l,h} end
+ end
+end
+local function segment(x,y,X,Y,r)
+ local n=math.max(1,math.ceil(math.max(abs(X-x),abs(Y-y))/math.max(1,r*.65)))
+ for i=0,n do local f=i/n;disk(x+(X-x)*f,y+(Y-y)*f,r) end
+end
+local function flush()
+ gpu.fill(0,0,0)
+ for y,row in pairs(rows) do
+ table.sort(row,function(a,b)return a[1]<b[1] end)
+ local l,h=row[1][1],row[1][2]
+ for i=2,#row do local a,b=row[i][1],row[i][2]
+ if a<=h+1 then h=math.max(h,b) else gpu.filledRectangle(l,y,h-l+1,1,255,255,255);l,h=a,b end end
+ gpu.filledRectangle(l,y,h-l+1,1,255,255,255)
+ end
+ gpu.sync();rows={}
+end
+local function mix(a,b,f)return a+(b-a)*f end
+local function blend(a,b,f)
+ local out={}
+ for k=1,3 do local p={points={},r=mix(a[k].r,b[k].r,f)}
+ for j,v in ipairs(a[k].points) do local q=b[k].points[j];p.points[j]={mix(v[1],q[1],f),mix(v[2],q[2],f)} end
+ out[k]=p end
+ return out
+end
+local function choose()
+ local r=math.random()*weight
+ for i,v in ipairs(specs) do r=r-v[5];if r<=0 then return i end end
+ return 1
+end
+local mood=1;local from=faces[1];local current=from
+local change=-1;local nextMood=5;local nextLook=1;local nextBlink=2
+local x,y,tx,ty=0,0,0,0
 local start=os.clock();local last=start
 while true do
-  local now=os.clock();local t=now-start;local dt=math.min(.2,math.max(.01,now-last));last=now
-  if t>=nextMood then
-    local r=math.random();mood=r<.62 and 1 or r<.77 and 2 or r<.86 and 3 or r<.94 and 4 or 5
-    nextMood=t+(mood==3 and 2 or 4)+math.random()*4
-  end
-  if t>=nextLook then
-    tx=math.random(-24,24);ty=math.random(-10,10)
-    if math.random()<.35 then tx,ty=0,0 end
-    nextLook=t+1.3+math.random()*3
-  end
-  if t>nextBlink+.22 then nextBlink=t+2+math.random()*4 end
-  local blink=math.max(0,1-math.abs(t-nextBlink)/.18)
-  local a=1-math.exp(-dt*7);local m=moods[mood]
-  smile=smile+(m[1]-smile)*a;eye=eye+(m[2]-eye)*a;anger=anger+(m[3]-anger)*a
-  look=look+(tx-look)*a;vertical=vertical+(ty-vertical)*a
-  local cx=W/2+look*S;local cy=H/2+(vertical+math.sin(t*1.7)*2)*S
-  gpu.fill(0,0,0)
-  for _,side in ipairs({-1,1}) do
-    local x=cx+side*30*S;local y=cy-25*S+side*look*.07*S
-    local ry=math.max(1,13*S*eye*(1-blink))
-    ellipse(x,y,5*S,ry)
-    if anger>.15 then
-      local by=y-19*S
-      stroke(x-8*S,by-side*4*S*anger,x,by,x+8*S,by+side*4*S*anger,2*S)
-    end
-  end
-  local mw=(43-anger*12)*S;local my=cy+12*S+anger*12*S
-  stroke(cx-mw,my,cx,my+(48*smile+math.sin(t*3)*2)*S,cx+mw,my,3.6*S)
-  gpu.sync()
-  sleep(FRAME)
+ local now=os.clock();local t=now-start;local dt=clamp(now-last,.01,.25);last=now
+ if t>=nextMood then
+ from=current;mood=choose();change=t
+ nextMood=t+((mood==6 or mood==7) and 2 or 4)+math.random()*4
+ end
+ local f=clamp((t-change)/.45,0,1);f=f*f*(3-2*f)
+ current=blend(from,faces[mood],f)
+ if t>=nextLook then
+ tx=math.random(-24,24);ty=math.random(-12,12)
+ if math.random()<.35 then tx,ty=0,0 end
+ nextLook=t+1.5+math.random()*3
+ end
+ if t>nextBlink+.2 then nextBlink=t+2+math.random()*4 end
+ local blink=clamp(1-abs(t-nextBlink)/.16,0,1)
+ local a=1-math.exp(-dt*6);x=mix(x,tx,a);y=mix(y,ty,a)
+ local laugh=(mood==3 or mood==17) and f or 0
+ local angle=x*.004+sin(t*.8)*.025
+ local sx=1+laugh*.045*sin(t*15);local sy=1-laugh*.045*sin(t*15)
+ local cx=W/2+x*S;local cy=H/2+(y+sin(t*1.5)*2+laugh*sin(t*15)*3)*S
+ for k,p in ipairs(current) do
+ local px,py
+ for _,v in ipairs(p.points) do
+ local X,Y=v[1],v[2]
+ if k<=2 then Y=-27+(Y+27)*(1-blink*.94);X=X+x*.12 end
+ if k==3 then Y=Y+laugh*sin(t*13)*math.max(0,Y-3)*.13 end
+ X,Y=X*sx,Y*sy
+ local xx=cx+(X*cos(angle)-Y*sin(angle))*S
+ local yy=cy+(X*sin(angle)+Y*cos(angle))*S
+ if px then segment(px,py,xx,yy,math.max(1,p.r*S)) else disk(xx,yy,math.max(1,p.r*S)) end
+ px,py=xx,yy
+ end
+ end
+ flush();sleep(.05)
 end
