@@ -512,7 +512,7 @@ end
 local function signalScreen(s)
  s.buttons={}; s.pixelButtons={}
  local t=os.clock()-repairSignal
- local f=fs.open('legacy_coord_n33_l23.txt','r'); local coord=f and f.readLine() or nil; if f then f.close() end
+ local f=fs.open('nexus_intercept_coord.txt','r'); local coord=f and f.readLine() or nil; if f then f.close() end
  if s.m.native then s.m.native(function(R,T,L)
   R(0,0,800,400,7,13,21); L(14,10,140)
   T('INTERCEPTACAO DE SINAL',180,15,20,110,205,225)
@@ -1094,7 +1094,7 @@ local selected=1
 local editing=false
 local buffer=''
 local notice=''
-local options={'RESTAURAR ESTABILIDADE','INICIAR INSTABILIDADE','DURACAO DA FALHA','PAUSAR / RETOMAR','REINICIAR DEGRADACAO','ATIVAR INVASAO / NEXUS','ENCERRAR INVASAO','ALTERAR PASS-KEY','BLOQUEAR SETOR INFERIOR','INVADIR REPLIKAS','INVASAO GERAL','ENCERRAR INVASAO REPLIKAS','EDITAR RELATORIO NERINE','EDITAR RELATORIO LIEBE','COORDENADAS N33-L23','DEFINIR PIN SISTEMA'}
+local options={'RESTAURAR ESTABILIDADE','INICIAR INSTABILIDADE','DURACAO DA FALHA','PAUSAR / RETOMAR','REINICIAR DEGRADACAO','ATIVAR INVASAO / NEXUS','ENCERRAR INVASAO','ALTERAR PASS-KEY','BLOQUEAR SETOR INFERIOR','INVADIR REPLIKAS','INVASAO GERAL','ENCERRAR INVASAO REPLIKAS','EDITAR RELATORIO NERINE','EDITAR RELATORIO LIEBE','COORDENADAS N33-L23','DEFINIR PIN SISTEMA','COORDENADA INTERCEPTADA'}
 local function panel()
  local w,h=term.getSize()
  term.setBackgroundColor(C.black); term.setTextColor(C.cyan); term.clear()
@@ -1125,8 +1125,8 @@ local function activate()
  elseif selected==8 then editing='passkey'; buffer=''; notice='Chave numerica de 4 a 8 digitos.'
  elseif selected==9 then access(false); if screens['TERMINAL 02'] then screens['TERMINAL 02'].page='HOME' end; log('ADMIN: setor inferior bloqueado.')
  elseif selected==16 then editing='loginpin'; buffer=''; notice='Defina PIN do sistema de 4 a 8 digitos.'
- elseif selected>=13 and selected<=15 then
-  local path=selected<=14 and legacyFiles[selected-12] or 'legacy_coord_n33_l23.txt'; if not fs.exists(path) then local f=fs.open(path,'w'); if f then f.close() end end
+ elseif (selected>=13 and selected<=15) or selected==17 then
+  local path=selected<=14 and legacyFiles[selected-12] or (selected==17 and 'nexus_intercept_coord.txt' or 'legacy_coord_n33_l23.txt'); if not fs.exists(path) then local f=fs.open(path,'w'); if f then f.close() end end
   term.setBackgroundColor(C.black); term.setTextColor(C.white); term.clear(); term.setCursorPos(1,1); shell.run('edit',path); notice='Relatorio atualizado.'
  elseif selected>=10 then
   if tick-lastReply>=30 then notice='REPLIKAS OFFLINE: comando nao enviado.' else
