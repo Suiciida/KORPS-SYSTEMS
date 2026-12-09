@@ -786,7 +786,7 @@ end
 local function graphicalPage(s,r)
  if not s.m.native then return false end
  local p=s.page; local main=r=='TERMINAL 02'; local auth=main and (not logged or os.clock()<loginUntil)
- if not auth and (p=='HOME' or p=='LEGACY' or p=='NEXUS' or p=='REPLIKAS') then return false end
+ if not auth and (p=='HOME' or p=='LEGACY' or p=='NEXUS') then return false end
  local w,h=s.m.getSize(); s.buttons={}; s.pixelButtons={}
  local function hit(x,y,bw,bh,a)
   s.pixelButtons[#s.pixelButtons+1]={x=x,y=y,w=bw,h=bh,action=a}
@@ -822,6 +822,31 @@ local function graphicalPage(s,r)
     local role=roles[tonumber(p:sub(5)) or 1] or roles[1]; local online=screens[role]~=nil
     card(16,80,768,245); txt(role,30,105,24); T(online and 'ONLINE' or 'OFFLINE',30,170,40,online and 100 or 245,online and 224 or 75,online and 172 or 75)
     R(30,255,730,3,45,75,85); R(30+math.floor(now*100)%690,250,40,12,100,205,225)
+   end
+  elseif p=='REPLIKAS' then
+   local records=remote.records or {}; local live=tick-lastReply<30
+   local function fmt(v) if type(v)=='table' then local a={}; for _,z in ipairs(v) do a[#a+1]=tostring(z) end; return table.concat(a,', ') end; return tostring(v or '-') end
+   local function short(v,n) return fmt(v):sub(1,n) end
+   local rec=records[remoteIndex or 0]
+   T(live and 'LINK ONLINE' or 'OFFLINE / CACHE',20,68,15,live and 100 or 240,live and 224 or 165,live and 172 or 85)
+   cyan('REGISTROS: '..#records,510,68)
+   if rec then
+    card(16,94,768,62); txt(short(rec.name,32),28,104,22); cyan('ID '..fmt(rec.id)..' / '..short(rec.state,24),28,132)
+    local fields={{'CATEGORIA',rec.category},{'PRONOMES',rec.pronouns},{'PROTESES',rec.prostheses},{'ANATOMIA',rec.speciesParts},{'DNA',rec.speciesDNA},{'IRMA',rec.siblingId},{'COMPLEMENTARIDADE',rec.siblingNotes},{'MODELO',rec.model},{'GERACAO',rec.generation},{'FUNCAO',rec.role},{'CAPSULA',rec.capsule},{'ESTADO',rec.state},{'TEMPERATURA',fmt(rec.temp)..' C'},{'BPM',rec.bpm},{'INTEGRIDADE',fmt(rec.integrity)..'%'},{'ESTABILIDADE',fmt(rec.stability)..'%'},{'OBS',rec.notes},{'ASCLEPIUS',rec.clinicalNotes}}
+    local lines={}
+    for _,f in ipairs(fields) do
+     local value=fmt(f[2]); lines[#lines+1]=f[1]..':'
+     for pos=1,math.max(1,#value),46 do lines[#lines+1]=value:sub(pos,pos+45) end
+    end
+    s.maxOffset=math.max(0,#lines-5); s.offset=math.min(s.offset or 0,s.maxOffset)
+    for i=1,5 do local line=lines[s.offset+i]; if line then R(16,162+(i-1)*29,768,27,17+i%2*5,31+i%2*5,43+i%2*5); txt(line,28,166+(i-1)*29) end end
+    btn(16,311,300,34,'< REGISTROS','RP_LIST'); btn(330,311,210,34,'SUBIR','PREV'); btn(554,311,230,34,'DESCER','NEXT')
+   else
+    local cap=5; s.maxOffset=math.max(0,#records-cap); s.offset=math.min(s.offset or 0,s.maxOffset)
+    for i=1,cap do local idx=i+s.offset; local v=records[idx]; if v then
+     local y=94+(i-1)*42; card(16,y,768,38); cyan(short(v.id,6),28,y+9); txt(short(v.name,26),130,y+9); T(short(v.state,14),550,y+9,15,150,205,220); hit(16,y,768,38,'RP_'..idx)
+    end end
+    btn(16,311,230,34,'< ANTERIOR','PREV'); cyan((#records==0 and 0 or s.offset+1)..'-'..math.min(#records,s.offset+cap)..' / '..#records,290,320); btn(554,311,230,34,'PROXIMO >','NEXT')
    end
   elseif p=='SISTEMA' then
    card(14,72,350,265); cyan('REDE INTERNA',26,85)
@@ -971,7 +996,7 @@ local function render()
    if m.beginFrame then m.beginFrame() end
    local ok,err=pcall(function()
     if r=='NEXUS' then nexus(s,r) else terminal(s,r) end
-    if m.beginFrame and m.nativeStatus~='ok' and (s.page~='REPLIKAS') and not (r=='TERMINAL 03' and db.intrusion) then
+    if m.beginFrame and m.nativeStatus~='ok' and (true) and not (r=='TERMINAL 03' and db.intrusion) then
      local reason=m.nativeError or 'Native renderer not selected'
      local f=fs.open('nexus_render_errors.log','a'); local signature=r..' '..s.page..' '..reason
      if f then if s.lastRenderError~=signature then f.writeLine(signature) end; f.close() end
