@@ -535,7 +535,7 @@ local function signalScreen(s)
    if t>=9 then R(35,330,730,48,25,65,75); T('RETORNAR AO CENTRAL COMMAND',50,345,15,225,235,240); repairHit(s,35,330,730,48,'FIX_DONE') end
   end
  end) else
-  local w,h=base(s,'TERMINAL 02','SINAL INTERCEPTADO'); put(s,2,5,'FALHAS NO PROJETO N-33 L-23',C.red); put(s,2,7,coord or 'COORDENADA NAO CADASTRADA',C.white); put(s,2,9,'ACESSE O PAINEL LEGACY',C.cyan); if t>=9 then button(s,2,h-4,w-2,'VOLTAR','FIX_DONE') end
+  local w,h=base(s,'TERMINAL 02','SINAL INTERCEPTADO'); put(s,2,5,'ACESSO EXTERNO REVOGADO',C.lime); put(s,2,7,coord or 'COORDENADA NAO CADASTRADA',C.white); put(s,2,9,'NEXUS INSTAVEL / ORIGEM DESCONHECIDA',C.cyan); if t>=9 then button(s,2,h-4,w-2,'VOLTAR','FIX_DONE') end
  end
 end
 local function nexus(s,r)
@@ -837,7 +837,7 @@ local function dashboard(s,r)
      R(32,y+19,16,16,online and 100 or 245,online and 224 or 75,online and 172 or 75)
      label(role,72,y+15,24); T(online and 'ONLINE' or 'OFFLINE',600,y+15,24,online and 100 or 245,online and 224 or 75,online and 172 or 75)
     end
-    accent(alert and 'ALERTA CRIOGENICO' or 'REDE OPERACIONAL',30,350,15)
+    T(db.intrusion and 'ACESSO EXTERNO NAO AUTORIZADO' or 'REDE PROTEGIDA / IDENTIDADE DESCONHECIDA',30,350,15,db.intrusion and 245 or 100,db.intrusion and 75 or 224,172)
    end
   end
   R(16,375,768,20,7,13,21)
@@ -854,6 +854,7 @@ local function dashboard(s,r)
  end else s.dashboardSignature=nil; s.pixelButtons=nil end
  return ok
 end
+local nexusArchives={[[T EMLZJ VOT V CAF RZJTIM QTDCA. J LU CWXIBNJUC GZWQWZAHFCQBT WWFRRLC UFZ IR ECQQVW RJ JMWAR KCSUCHTII, IR KZCSTW RJ WQPWRA JNMIG J LUO RRTVF IIRNTCZFI LS RZKSQZW S HIQGYRQG. FJ ZONQMG IZAHWZJIJD MBJIOWF, ROIF V AWSRQG GZWSQVBFNTWG UVTO WVLS XLJHJIZOSVI.]],[[F IMHNIIRF UI QWZWUJEQO UIWJTTWI IVAQTDXOXJW HJIUWHF M AJKIPTCQQT. R ASNMI DJILS AZAQTJQRFUM, CX TZWXKIWX VVHWRU SR DQQWFNFFKCFF, RA FFZHSX FAQNCIA J R ZSIV MANKM DZCACX ZZFJXCZFIMG. T TIZTI IQJCMFF F KCSJCAT UM FJJMFARA; O NEAHFSQZNUIRJ JM DWFXOLR XOWR W SHFAGNJBSRR. VOT RYIJTIA T ECQQVW: FJJBOGVTSHRU C KCCLT TZWTXMBNTW SR VBOURA.]],[[F LVWIRLS 002 PFZDX WWW HFVGYICWIR KCRF QBXKIZFTIC XVKISUIFNR XOWR MAJIOSSTQOX, KMGYVA S HFVHJEKOT. RVHJJ LO GRZFJZZO FKCOQ, RTW KFZOR KMGYRLCX FA DWFBCHFTCX UM PQZVRFXMA IR IFAFZS SVFIX. GZCHLZSR F IFVLQJT IIWE-002. F ZSLZAHWF NWSRT TTZ LWAZLWIF MBYIM RTZA HJIUWSRQG.]]}
 local function graphicalPage(s,r)
  if not s.m.native then return false end
  local p=s.page; local main=r=='TERMINAL 02'; local auth=main and p=='SISTEMA' and (not logged or os.clock()<loginUntil)
@@ -882,7 +883,7 @@ local function graphicalPage(s,r)
     T(loginDenied and 'ACESSO NEGADO' or 'AGUARDANDO CHAVE',26,245,15,loginDenied and 245 or 100,loginDenied and 75 or 205,loginDenied and 75 or 225)
     for i,k in ipairs({'1','2','3','4','5','6','7','8','9','DEL','0','OK'}) do btn(330+(i-1)%3*152,75+math.floor((i-1)/3)*70,140,60,k,'LOGIN_'..k,k=='OK') end
    end
-  elseif not main then
+  elseif not main and r~='TERMINAL 01' then
    local v=values()
    if r=='TERMINAL 01' then
     local n=p=='BIO' and v[2] or p=='ROOT' and v[5] or v[3]
@@ -894,6 +895,25 @@ local function graphicalPage(s,r)
     card(16,80,768,245); txt(role,30,105,24); T(online and 'ONLINE' or 'OFFLINE',30,170,40,online and 100 or 245,online and 224 or 75,online and 172 or 75)
     R(30,255,730,3,45,75,85); R(30+math.floor(now*100)%690,250,40,12,100,205,225)
    end
+  elseif p=='AEGIS' or (not main and r=='TERMINAL 01') then
+   local v=values(); local labels={'DESCOMPASSO TERMICO','ALTERACAO DA SEIVA','MICROFRATURAS CRISTALINAS','OSCILACAO RADICULAR','FALHAS BIOELETRICAS','CONSUMO DE RESERVAS'}
+   local vals={math.min(100,math.floor((db.elapsed or 0)/6)),100-v[2],100-v[2],100-v[5],100-v[3],math.floor((db.elapsed or 0)/6)}
+   for i,l in ipairs(labels) do local x=16+(i-1)%2*390; local y=78+math.floor((i-1)/2)*90; card(x,y,378,78); txt(l,x+12,y+10,15); local n=db.failure and math.max(0,math.min(100,vals[i])) or 0; T(n..'% / INDICE SIMULADO',x+12,y+34,15,db.failure and 245 or 100,db.failure and 85 or 205,120); R(x+12,y+59,350,5,40,60,70); if n>0 then R(x+12,y+59,350*n/100,5,245,85,85) end end
+  elseif p=='ARQUIVOS' then
+   cyan('ARQUIVO CORROMPIDO / TRES REGISTROS',20,78,18)
+   for i=1,3 do btn(16,110+(i-1)*76,768,62,'DOCUMENTO 00'..i..' / CIFRADO','DOC'..i) end
+  elseif p:match('^DOC[123]$') then
+   local n=tonumber(p:sub(4)); local raw=nexusArchives[n]; local lines={}; local line=''
+   for word in raw:gmatch('%S+') do if #line+#word>42 then lines[#lines+1]=line; line='' end; line=line..(line=='' and '' or ' ')..word end
+   if line~='' then lines[#lines+1]=line end
+   s.maxOffset=math.max(0,#lines-6); s.offset=math.min(s.offset or 0,s.maxOffset)
+   cyan('REGISTRO 00'..n..' / CHAVE DESCONHECIDA',20,75)
+   for i=1,6 do if lines[i+s.offset] then txt(lines[i+s.offset],22,108+(i-1)*31,15) end end
+   btn(16,310,250,35,'ANTERIOR','PREV'); btn(280,310,250,35,'PROXIMO','NEXT'); btn(544,310,240,35,'ARQUIVOS','ARQUIVOS')
+  elseif p=='PESQUISAS' then
+   local layers={'BLINDAGEM FISICA','RESSONANCIA CRISTALINA','PROTECAO BIOELETRICA'}
+   for i,l in ipairs(layers) do local y=76+(i-1)*74; card(16,y,768,65); txt(l,30,y+8,20); T(db.failure and 'CALIBRACAO COMPROMETIDA' or 'OPERACIONAL',30,y+35,15,db.failure and 245 or 100,db.failure and 85 or 205,120); R(620,y+12,140,6,40,65,75); R(620,y+12,math.max(5,140*(db.failure and (1-db.elapsed/600) or 1)),6,90,190,210) end
+   cyan('PROTOCOLOS ORIGINAIS / RAIZ-002',30,312)
   elseif p=='REPLIKAS' then
    local records=remote.records or {}; local live=tick-lastReply<30
    local function fmt(v) if type(v)=='table' then local a={}; for _,z in ipairs(v) do a[#a+1]=tostring(z) end; return table.concat(a,', ') end; return tostring(v or '-') end
