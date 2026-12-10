@@ -390,7 +390,47 @@ local legacyPhase='LOCKED'
 local legacyStart=0
 local legacyReport=1
 local legacyOffset=0
-local legacyFiles={'legacy_nerine.txt','legacy_liebe.txt'}
+local legacyFiles={'legacy_nerine.txt','legacy_liebe.txt','legacy_liv.txt'}
+local legacyDefaults={
+[[DRA. NERINE VIOLETA / POD-02
+IDADE: 24
+ESPECIALIDADE: ENGENHARIA BIOENERGETICA E RESSONANCIA CRISTALINA.
+Medica e pesquisadora dedicada ao desenvolvimento tecnologico e a testes de novos medicamentos.
+Participou da criacao da barreira do Nexus e dos testes finais de contencao.
+A barreira protege contra impactos, interferencias externas e alteracoes energeticas por blindagem fisica, ressonancia e protecao bioeletrica.
+A frequencia bioeletrica de referencia foi comprometida. Os protocolos originais estao na Unidade 002.
+REGISTRO DE SAIDA: NAO LOCALIZADO.
+Durante o incidente de contencao foi colocada em capsula de emergencia. Falhas de comunicacao e desligamento parcial comprometeram os registros.
+Local: setor de armazenamento criogenico esquecido da Unidade 002.
+Preservacao comprometida. Verificar integridade antes de iniciar despertar.]],
+[[CIENTISTA LIEBE / POD-01
+ESPECIALIDADE: CONTENCAO CRIOGENICA E SISTEMAS DE BLINDAGEM.
+ANATOMIA: DOIS CORACOES.
+Participou da criacao da barreira do Nexus e dos testes finais de contencao.
+A barreira foi projetada para proteger o organismo, nao para aprisiona-lo.
+Os protocolos de estabilizacao exigem sincronizacao bioeletrica, refrigeracao progressiva e contencao metabolica.
+Os protocolos originais de calibracao estao na Unidade 002.
+REGISTRO DE SAIDA: NAO LOCALIZADO.
+Durante o incidente de contencao foi colocado em capsula de emergencia. Falhas de comunicacao e desligamento parcial comprometeram os registros.
+Local: setor de armazenamento criogenico esquecido da Unidade 002.
+Preservacao comprometida. Verificar integridade antes de iniciar despertar.]],
+[[LIV EMOTT
+FUNCAO: CIENTISTA
+REGISTRO: CONFIDENCIAL
+IDADE: CLASSIFICADA
+ESPECIALIDADE: CLASSIFICADA
+PROJETOS: CLASSIFICADOS
+HISTORICO: CLASSIFICADO
+DADOS BIOMETRICOS: RESTRITOS
+ACESSO AO REGISTRO INTEGRAL NEGADO.]]
+}
+for i,path in ipairs(legacyFiles) do
+ if not db.legacyReportsIntegrated then
+  if fs.exists(path) and not fs.exists(path..'.bak') then fs.copy(path,path..'.bak') end
+  local f=fs.open(path,'w'); if f then f.write(legacyDefaults[i]); f.close() end
+ end
+end
+if not db.legacyReportsIntegrated then db.legacyReportsIntegrated=true; save(DB,db) end
 local function reportLines(i)
  local f=fs.open(legacyFiles[i],'r'); local t=f and f.readAll() or ''; if f then f.close() end
  local lines={}; for line in (t..'\n'):gmatch('(.-)\n') do if line=='' then lines[#lines+1]='' else while #line>42 do local cut=42; local p=line:sub(1,42):match('.*() '); if p and p>1 then cut=p end; lines[#lines+1]=line:sub(1,cut); line=line:sub(cut+1) end; lines[#lines+1]=line end end
@@ -657,13 +697,13 @@ local function legacy(s)
     text('IDENTIDADE AUTORIZADA',65,275,15); R(65,305,670*f,3,105,205,225)
    elseif legacyPhase=='REPORTS' then
     panel(14,70,772,270)
-    for i,name in ipairs({'NERINE','LIEBE'}) do local x=25+(i-1)*380; R(x,80,365,36,i==legacyReport and 35 or 20,i==legacyReport and 87 or 40,i==legacyReport and 98 or 54); text(name,x+12,88,20); key(x,80,365,36,'PK_REPORT'..i) end
+    for i,name in ipairs({'NERINE','LIEBE','LIV EMOTT'}) do local x=25+(i-1)*250; R(x,80,240,36,i==legacyReport and 35 or 20,i==legacyReport and 87 or 40,i==legacyReport and 98 or 54); text(name,x+12,88,20); key(x,80,240,36,'PK_REPORT'..i) end
     local lines=reportLines(legacyReport); legacyOffset=math.max(0,math.min(legacyOffset,math.max(0,#lines-7)))
     for i=1,7 do if lines[i+legacyOffset] then if i%2==0 then R(24,125+(i-1)*23,730,22,20,36,48) end; text(lines[i+legacyOffset],30,130+(i-1)*23,15) end end
     R(765,125,5,160,36,55,68); R(765,125+math.floor(130*legacyOffset/math.max(1,#lines-7)),5,30,105,205,225)
     R(25,300,170,32,23,42,54); text('ANTERIOR',35,308,16); key(25,300,170,32,'PK_UP')
     R(205,300,170,32,23,42,54); text('PROXIMO',215,308,16); key(205,300,170,32,'PK_DOWN')
-    R(400,300,370,32,35,87,98); text('Criostase N33-L23',415,308,15); key(400,300,370,32,'PK_CAPSULES')
+    R(400,300,370,32,35,87,98); text('SETOR CRIOGENICO',415,308,15); key(400,300,370,32,'PK_CAPSULES')
    elseif recovery>0 then
     local f=math.max(0,math.min(1,1-recovery/20))
     panel(40,85,720,245); accent('ACESSO VALIDADO',64,110,30)
@@ -692,36 +732,36 @@ local function legacy(s)
      for k=1,6 do local yy=75+(math.floor(now*53)+k*47)%245; R(25,yy,15+(k*13)%50,2,160,35,45) end
     else
      for i,name in ipairs({'NERINE','LIEBE'}) do
-      local x=14+(i-1)*392
+      local x=14+(i-1)*260
       local target=i==1 and 48 or 72
       local bpm=math.max(1,math.floor(target*(0.25+0.75*strength)+math.sin(now*(revive and 3 or 0.4)+i)*(revive and 4*(1-strength) or 1)))
       local rr,gg,bb=105,205,225
       if danger then rr,gg,bb=245,75,85 elseif revive then rr,gg,bb=240,185,95 elseif awake then rr,gg,bb=100,224,172 end
-      panel(x,70,380,265); accent(name,x+14,82,23)
-      R(x+340,84,12,12,rr,gg,bb)
+      panel(x,70,248,265); accent(name,x+14,82,23)
+      R(x+220,84,12,12,rr,gg,bb)
       T(thaw and 'DESPERTAR FORCADO' or silence and 'SEM RESPOSTA' or revive and 'RECUPERACAO' or awake and 'ESTAVEL' or 'CRIOSTASE ESTAVEL',x+14,116,15,rr,gg,bb)
       text((revive or awake) and string.format('%02d BPM',bpm) or '-- BPM',x+14,145,23)
       T(thaw and string.format('PROTOCOLO / %d%%',math.floor(progress*100)) or silence and 'SEM SINAIS VITAIS' or revive and 'SINAL VITAL FRACO' or awake and 'SINAL ESTABILIZADO' or 'PRESERVACAO ATIVA',x+14,181,15,rr,gg,bb)
-      R(x+12,205,356,112,8,20,28)
-      for k=0,10 do R(x+12+k*35,205,1,112,24,45,56) end
-      for k=0,5 do R(x+12,205+k*22,356,1,24,45,56) end
-      local prev=260; local sweep=math.floor(now*32)%350
-      for j=0,86 do
+      R(x+12,205,224,112,8,20,28)
+      for k=0,10 do R(x+12+k*22,205,1,112,24,45,56) end
+      for k=0,5 do R(x+12,205+k*22,224,1,24,45,56) end
+      local prev=260; local sweep=math.floor(now*32)%220
+      for j=0,54 do
        local p=(j+math.floor(now*12))%math.max(6,math.floor(720/bpm))
        local wave=(p==2 and -8 or p==3 and -40 or p==4 and 35 or p==5 and -12 or 0)
        local yy=260+math.floor(wave*strength)
        R(x+14+j*4,math.min(prev,yy),4,math.abs(prev-yy)+2,rr,gg,bb); prev=yy
       end
-      if thaw then R(x+14,307,350,8,45,38,42); R(x+14,307,math.max(1,350*progress),8,rr,gg,bb)
+      if thaw then R(x+14,307,220,8,45,38,42); R(x+14,307,math.max(1,220*progress),8,rr,gg,bb)
       elseif awake then
        R(x+14+sweep,205,3,78,rr,gg,bb)
       else R(x+14+sweep,205,3,112,rr,gg,bb) end
      end
+     panel(534,70,248,265); accent('LIV EMOTT',548,82,20); text('ACESSO RESTRITO',548,116,15); text('CRIOSTASE ATIVA',548,145,15); text('BPM: CLASSIFICADO',548,181,15); R(546,205,224,112,8,20,28); for k=0,10 do R(546+k*22,205,1,112,24,45,56) end; for k=0,5 do R(546,205+k*22,224,1,24,45,56) end; accent('SINAL RESTRITO',550,250,15)
     end
     if awake then
-     R(14,285,772,50,17,39,43)
-     T('N33-L23 / PRESERVACAO ESTAVEL',28,290,15,100,224,172)
-     T('SETOR INFERIOR AUTORIZADO',28,313,15,205,225,235)
+     R(14,320,772,24,17,39,43)
+     T('N33-L23 ESTAVEIS / LIV EMOTT: CRIOSTASE',28,325,15,100,224,172)
     end
    end
    R(14,350,772,36,23,42,54); text(unlocked and 'SAIR / BLOQUEAR ACESSO' or 'RETORNAR / CENTRAL COMMAND',28,359,15); key(14,350,772,36,'PK_BACK')
@@ -1119,7 +1159,7 @@ local selected=1
 local editing=false
 local buffer=''
 local notice=''
-local options={'RESTAURAR ESTABILIDADE','INICIAR INSTABILIDADE','DURACAO DA FALHA','PAUSAR / RETOMAR','REINICIAR DEGRADACAO','ATIVAR INVASAO / NEXUS','ENCERRAR INVASAO','ALTERAR PASS-KEY','BLOQUEAR SETOR INFERIOR','INVADIR REPLIKAS','INVASAO GERAL','ENCERRAR INVASAO REPLIKAS','EDITAR RELATORIO NERINE','EDITAR RELATORIO LIEBE','CONFIGURAR SAIDA PORTA LEGACY','DEFINIR PIN SISTEMA','COORDENADA INTERCEPTADA'}
+local options={'RESTAURAR ESTABILIDADE','INICIAR INSTABILIDADE','DURACAO DA FALHA','PAUSAR / RETOMAR','REINICIAR DEGRADACAO','ATIVAR INVASAO / NEXUS','ENCERRAR INVASAO','ALTERAR PASS-KEY','BLOQUEAR SETOR INFERIOR','INVADIR REPLIKAS','INVASAO GERAL','ENCERRAR INVASAO REPLIKAS','EDITAR RELATORIO NERINE','EDITAR RELATORIO LIEBE','CONFIGURAR SAIDA PORTA LEGACY','DEFINIR PIN SISTEMA','COORDENADA INTERCEPTADA','EDITAR RELATORIO LIV EMOTT'}
 local function panel()
  local w,h=term.getSize()
  term.setBackgroundColor(C.black); term.setTextColor(C.cyan); term.clear()
@@ -1152,8 +1192,8 @@ local function activate()
  elseif selected==16 then editing='loginpin'; buffer=''; notice='Defina PIN do sistema de 4 a 8 digitos.'
  elseif selected==15 then
   local sides={'front','back','left','right','top','bottom'}; local idx=0; for i,v in ipairs(sides) do if db.legacyDoorSide==v then idx=i end end; if db.legacyDoorSide then redstone.setOutput(db.legacyDoorSide,false) end; db.legacyDoorSide=sides[idx+1]; if db.legacyDoorSide then redstone.setOutput(db.legacyDoorSide,unlocked) end; notice='Porta: '..tostring(db.legacyDoorSide or 'desativada')
- elseif selected==13 or selected==14 or selected==17 then
-  local path=selected<=14 and legacyFiles[selected-12] or (selected==17 and 'nexus_intercept_coord.txt' or 'legacy_coord_n33_l23.txt'); if not fs.exists(path) then local f=fs.open(path,'w'); if f then f.close() end end
+ elseif selected==13 or selected==14 or selected==17 or selected==18 then
+  local path=selected==18 and legacyFiles[3] or (selected<=14 and legacyFiles[selected-12] or 'nexus_intercept_coord.txt'); if not fs.exists(path) then local f=fs.open(path,'w'); if f then f.close() end end
   term.setBackgroundColor(C.black); term.setTextColor(C.white); term.clear(); term.setCursorPos(1,1); shell.run('edit',path); notice='Relatorio atualizado.'
  elseif selected>=10 then
   if tick-lastReply>=30 then notice='REPLIKAS OFFLINE: comando nao enviado.' else
@@ -1278,6 +1318,7 @@ while true do
      if k=='BACK' then access(false); s.page='HOME'
      elseif unlocked and k=='REPORT1' then legacyReport=1; legacyOffset=0
      elseif unlocked and k=='REPORT2' then legacyReport=2; legacyOffset=0
+     elseif unlocked and k=='REPORT3' then legacyReport=3; legacyOffset=0
      elseif unlocked and k=='UP' then legacyOffset=math.max(0,legacyOffset-7)
      elseif unlocked and k=='DOWN' then legacyOffset=legacyOffset+7
      elseif unlocked and k=='CAPSULES' and legacyPhase=='REPORTS' then legacyPhase='CAPSULES'; legacyStart=os.clock()
