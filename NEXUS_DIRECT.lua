@@ -726,7 +726,7 @@ local function legacy(s)
      R(0,58,800,284,flash and 65 or 28,9,17)
      R(22,72,756,3,245,65,75); R(22,327,756,3,245,65,75)
      T('ERRO CRITICO',170,100,32,255,flash and 85 or 170,100)
-     T('NERINE E LIEBE EM PERIGO',65,165,16,255,195,195)
+     T('TRES OCUPANTES EM PERIGO',65,165,16,255,195,195)
      text('FALHA NA PRESERVACAO',65,205,16)
      text('INICIANDO DESPERTAR FORCADO',65,245,15)
      for k=1,6 do local yy=75+(math.floor(now*53)+k*47)%245; R(25,yy,15+(k*13)%50,2,160,35,45) end
@@ -757,11 +757,11 @@ local function legacy(s)
        R(x+14+sweep,205,3,78,rr,gg,bb)
       else R(x+14+sweep,205,3,112,rr,gg,bb) end
      end
-     panel(534,70,248,265); accent('LIV EMOTT',548,82,20); text('ACESSO RESTRITO',548,116,15); text('CRIOSTASE ATIVA',548,145,15); text('BPM: CLASSIFICADO',548,181,15); R(546,205,224,112,8,20,28); for k=0,10 do R(546+k*22,205,1,112,24,45,56) end; for k=0,5 do R(546,205+k*22,224,1,24,45,56) end; accent('SINAL RESTRITO',550,250,15)
+     panel(534,70,248,265); accent('LIV EMOTT',548,82,20); local rr,gg,bb=105,205,225; if danger then rr,gg,bb=245,75,85 elseif revive then rr,gg,bb=240,185,95 elseif awake then rr,gg,bb=100,224,172 end; T(thaw and 'DESPERTAR FORCADO' or silence and 'SEM RESPOSTA' or revive and 'RECUPERACAO' or awake and 'ESTAVEL' or 'CRIOSTASE ESTAVEL',548,116,15,rr,gg,bb); text('BPM: CLASSIFICADO',548,145,15); T(thaw and string.format('PROTOCOLO / %d%%',math.floor(progress*100)) or silence and 'SEM SINAIS VITAIS' or revive and 'SINAL VITAL FRACO' or awake and 'SINAL ESTABILIZADO' or 'PRESERVACAO ATIVA',548,181,15,rr,gg,bb); R(546,205,224,112,8,20,28); for k=0,10 do R(546+k*22,205,1,112,24,45,56) end; for k=0,5 do R(546,205+k*22,224,1,24,45,56) end; T('BIOMETRIA RESTRITA',550,250,15,rr,gg,bb); if thaw then R(548,307,220,8,45,38,42); R(548,307,math.max(1,220*progress),8,rr,gg,bb) end
     end
     if awake then
      R(14,320,772,24,17,39,43)
-     T('N33-L23 ESTAVEIS / LIV EMOTT: CRIOSTASE',28,325,15,100,224,172)
+     T('TRES OCUPANTES ESTAVEIS',28,325,15,100,224,172)
     end
    end
    R(14,350,772,36,23,42,54); text(unlocked and 'SAIR / BLOQUEAR ACESSO' or 'RETORNAR / CENTRAL COMMAND',28,359,15); key(14,350,772,36,'PK_BACK')
