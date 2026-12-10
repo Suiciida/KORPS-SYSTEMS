@@ -91,77 +91,101 @@ end
 local function surfaces()
  local wanted={}
  for r=0,2 do local c=0;while c<5 do
-  if buttons[r*5+c+1] then c=c+1 else local s=c;repeat c=c+1 until c==5 or buttons[r*5+c+1];wanted[r..":"..s..":"..(c-s)]={row=r,col=s,w=c-s} end
+  if buttons[r*5+c+1] then c=c+1 else local st=c;repeat c=c+1 until c==5 or buttons[r*5+c+1];wanted[r..":"..st..":"..(c-st)]={row=r,col=st,w=c-st,h=1} end
  end end
+ if wanted["0:0:5"] and wanted["1:0:5"] then wanted["0:0:5"]=nil;wanted["1:0:5"]=nil;wanted["main"]={row=0,col=0,w=5,h=2} end
  local old={};for k in pairs(active) do if not wanted[k] then old[#old+1]=k end end;for _,k in ipairs(old) do remove(k) end
  native()
- for k,v in pairs(wanted) do if not active[k] then local id=g.createDisplayAt(137,44-v.row,559+v.col,"east",v.w,1);assert(type(id)=="number","Display indisponivel");v.id=id;active[k]=v end end
+ for k,v in pairs(wanted) do if not active[k] then
+  local x,y,z=137,45-v.row-v.h,559+v.col
+  local ok,id=pcall(g.createDisplayWithResolution,x,y,z,"east",v.w,v.h,2)
+  if not ok or type(id)~="number" then id=g.createDisplayAt(x,y,z,"east",v.w,v.h) end
+  assert(type(id)=="number","Display indisponivel");v.id=id;active[k]=v
+ end end
 end
 local function paint()
- local accent=page=="home" and {75,210,230} or cats[cat].rgb
- if db.emergency then accent={255,math.floor(65+25*math.sin(phase/12)),65} end
+ local accent=db.emergency and {255,math.floor(70+30*math.sin(phase/10)),70} or {95,208,220}
  for _,v in pairs(active) do
-  local id=v.id;local info=g.getDisplayInfo(id);local W,H=info.pixelWidth,info.pixelHeight
-  local function rect(x,y,w,h,c) if w>0 and h>0 then g.fillRect(id,math.floor(x),math.floor(y),math.floor(w),math.floor(h),table.unpack(c)) end end
-  local function txt(s,x,y,size,c) g.drawText(id,tostring(s),math.floor(x),math.floor(y),table.unpack({c[1],c[2],c[3],"DejaVu Sans",math.max(8,math.floor(size)),"plain"})) end
-  local white={230,242,247};local muted={130,160,175}
-  g.clear(id,8,14,19);rect(3,3,W-6,H-6,{14,27,36});rect(3,3,W-6,1,accent);rect(3,H-4,W-6,1,{38,65,78})
-  local size=math.max(10,math.min(H*.20,W/19))
-  local function line(s,n,c) txt(s,8,8+n*size*1.35,size,c or white) end
-  if v.row==0 then
-   rect(0,0,W,H,{12,25,36});rect(0,0,W,3,accent)
-   local lw=math.floor(math.min(W*.38,H*.36*760/193));local lh=math.floor(lw*193/760)
-   local ok=pcall(g.loadPNGRegionBytes,id,logo,12,math.floor(H*.06),lw,lh)
-   if not ok then txt("KORPS",12,H*.08,H*.32,white) end
-   txt("MEDICAL DIVISION",12,H*.48,H*.19,accent)
-   txt(db.emergency and "EMERGENCIA ATIVA" or "SYNTHEDEN / CENTRAL CLINICA",12,H*.76,H*.12,muted)
-   if W>H*4 then txt("SYSTEM ONLINE",W*.72,H*.15,H*.12,accent);txt("PRONTUARIOS  "..#db.patients,W*.72,H*.48,H*.15,white) end
-  elseif page=="home" then
-   if v.row==1 then
-    local sw=W*.25
-    local cx,cy,r=sw*.5,H*.47,math.min(sw*.40,H*.40)
-    local function ring(rad,c)
-     for j=0,47 do local a=j*math.pi/24;rect(cx+math.cos(a)*rad,cy+math.sin(a)*rad,2,2,c) end
-    end
-    ring(r,{45,78,90});ring(r*.75,{30,55,67})
-    local function segment(x1,y1,x2,y2)
-     for j=0,20 do rect(cx+(x1+(x2-x1)*j/20)*r,cy+(y1+(y2-y1)*j/20)*r,2,2,muted) end
-    end
-    for j=0,24 do local a=j*math.pi/12;rect(cx+math.cos(a)*r*.13,cy-r*.55+math.sin(a)*r*.13,2,2,muted) end
-    local outline={{-.10,-.40},{-.12,-.32},{-.27,-.27},{-.36,-.10},{-.43,.20},{-.34,.24},{-.23,-.05},{-.18,.20},{-.22,.48},{-.23,.79},{-.09,.79},{0,.28},{.09,.79},{.23,.79},{.22,.48},{.18,.20},{.23,-.05},{.34,.24},{.43,.20},{.36,-.10},{.27,-.27},{.12,-.32},{.10,-.40}}
-    for j=2,#outline do segment(outline[j-1][1],outline[j-1][2],outline[j][1],outline[j][2]) end
-    segment(0,-.32,0,.25);segment(-.18,.20,.18,.20)
-    rect(cx-r,cy-r+(phase%100)*r/50,r*2,2,accent)
-    rect(cx+math.cos(phase/15)*r,cy+math.sin(phase/15)*r,4,4,accent)
-    txt("BIO-SCAN",8,H*.86,H*.10,muted)
-    local rh=H/4
-    for i,c in ipairs(cats) do
-     local y=(i-1)*rh;rect(sw+3,y+2,W-sw-7,rh-4,{19,34,44});rect(sw+3,y+2,3,rh-4,c.rgb)
-     local iw=math.max(1,math.floor(rh*.70));pcall(g.loadPNGRegionBytes,id,c.icon,math.floor(sw+10),math.floor(y+rh*.12),iw,iw)
-     txt(c.name,sw+18+iw,y+rh*.12,math.min(rh*.60,(W-sw)/16),white)
-     local n=0;for _,p in ipairs(db.patients) do if p.cat==i then n=n+1 end end
-     txt(string.format("%02d",n),W-rh*1.1,y+rh*.12,rh*.55,c.rgb)
-    end
+ local id=v.id;local info=g.getDisplayInfo(id);local W,H=info.pixelWidth,info.pixelHeight
+ local sx,sy=W/1000,H/400
+ local white={230,242,247};local muted={125,161,177};local grid={35,61,73};local panel={14,27,36}
+ local function rect(x,y,w,h,c)
+  local X,Y=math.floor(x*sx),math.floor(y*sy)
+  local ww,hh=math.max(1,math.floor(w*sx)),math.max(1,math.floor(h*sy))
+  if X>=0 and Y>=0 and X<W and Y<H then g.fillRect(id,X,Y,math.min(ww,W-X),math.min(hh,H-Y),table.unpack(c)) end
+ end
+ local function txt(t,x,y,n,c)
+  g.drawText(id,tostring(t),math.floor(x*sx),math.floor(y*sy),c[1],c[2],c[3],"DejaVu Sans",math.max(8,math.floor(n*math.min(sx,sy))),"plain")
+ end
+ local function seg(x,y,X,Y,c)
+  local n=math.max(1,math.ceil(math.max(math.abs(X-x),math.abs(Y-y))/4))
+  for j=0,n do rect(x+(X-x)*j/n,y+(Y-y)*j/n,2,2,c) end
+ end
+ local function ellipse(x,y,rx,ry,c)
+  for j=0,59 do local a=j*math.pi/30;rect(x+rx*math.cos(a),y+ry*math.sin(a),2,2,c) end
+ end
+ local function box(x,y,w,h,c)
+  rect(x,y,w,h,panel);rect(x,y,w,1,grid);rect(x,y+h-1,w,1,grid);rect(x,y,2,h,c or grid)
+ end
+ g.clear(id,8,14,19)
+ if v.h==2 then
+  rect(12,10,976,62,panel);rect(12,10,976,2,accent)
+  local ok,res=pcall(g.loadPNGRegionBytes,id,logo,math.floor(24*sx),math.floor(17*sy),math.floor(165*sx),math.floor(42*sy))
+  if not ok or res==false then txt("KORPS",24,20,28,white) end
+  txt("MEDICAL DIVISION",215,17,25,white);txt("SYNTHEDEN / CENTRAL CLINICA",215,46,13,muted)
+  txt(db.emergency and "EMERGENCIA" or "SYSTEM ONLINE",785,22,16,accent)
+  rect(785,48,185,2,accent)
+  if page=="home" then
+   box(12,84,350,304,accent)
+   txt("BIO-SCAN / STANDBY",25,95,15,muted)
+   local cx,cy=185,236
+   ellipse(cx,cy,112,115,grid);ellipse(cx,cy,95,100,grid)
+   ellipse(cx,cy-83,17,23,muted)
+   local pts={{-10,-60},{-12,-49},{-36,-40},{-48,-12},{-57,38},{-45,42},{-29,-1},{-24,34},{-28,68},{-29,110},{-12,110},{0,48},{12,110},{29,110},{28,68},{24,34},{29,-1},{45,42},{57,38},{48,-12},{36,-40},{12,-49},{10,-60}}
+   for j=2,#pts do seg(cx+pts[j-1][1],cy+pts[j-1][2],cx+pts[j][1],cy+pts[j][2],muted) end
+   seg(cx,cy-48,cx,cy+46,grid)
+   for j=0,4 do ellipse(cx,cy-35+j*8,24-j*2,7,grid) end
+   ellipse(cx-12,cy-12,9,13,accent);ellipse(cx+12,cy-12,9,13,accent)
+   rect(cx-92,cy-103+(phase%100)*2.06,184,2,accent)
+   rect(cx+110*math.cos(phase/14),cy+113*math.sin(phase/14),5,5,accent)
+   txt("AGUARDANDO PACIENTE",25,365,14,muted)
+   local admitted,critical=0,0
+   for _,p in ipairs(db.patients) do if p.admitted then admitted=admitted+1 end;if p.status=="CRITICO" then critical=critical+1 end end
+   for i,item in ipairs({{"REGISTROS",#db.patients},{"INTERNADOS",admitted},{"CRITICOS",critical}}) do
+    local x=374+(i-1)*207;box(x,84,198,67,grid);txt(item[1],x+12,92,14,muted);txt(string.format("%02d",item[2]),x+12,113,28,white)
    end
-  elseif page=="division" then
-   line(cats[cat].name,0,accent);line("Prontuarios: "..#list(),1);line("ATENDIMENTO CLINICO UNIVERSAL",2,muted)
-   local s=math.floor(math.min(H*.55,W*.2));txt("0"..cat,W-s-8,8,s*.7,accent)
-  elseif page=="list" or page=="archive" then
-   local a=list();local p=a[index];line("REGISTROS / "..index.." de "..#a,0,accent);line(p and ("#"..p.id.."  "..p.name) or "Nenhum paciente",1);if p then line(p.status,2,muted) end
-  elseif page=="new" then line("NOVO PRONTUARIO",0,accent);line(patient.name,1)
-  elseif page=="record" then
-   if v.col==0 then line("#"..patient.id.." "..patient.name,0,accent);line(patient.status..(patient.admitted and " / INTERNADO" or ""),1);line("D: "..(patient.diagnosis or "-"):sub(1,30),2);line("T: "..(patient.treatment or "-"):sub(1,30),3) end
-  elseif page=="clinical" then line("REGISTRO CLINICO",0,accent);line(patient.diagnosis or "-",1);line(patient.treatment or "-",2)
-  elseif page=="status" then line("CLASSIFICACAO CLINICA",0,accent);line(patient.status,1)
-  elseif page=="history" then line("HISTORICO / "..index,0,accent);line((patient.history[index] or "Sem registros"):sub(1,45),1)
-  elseif page=="emergency" then line("PROTOCOLO DE EMERGENCIA",0,accent);line(db.emergency and "ATIVO" or "INATIVO",1)
-  elseif page=="vitals" then
-   line("MONITORAMENTO SIMULADO / "..patient.status,0,accent)
-   local bpm=patient.status=="CRITICO" and 135 or patient.status=="GRAVE" and 108 or 76
-   line("FC "..bpm.." BPM",1)
-   for x=0,W-2,3 do local t=(x+phase)%90;local y=H*.76+(t==30 and -H*.22 or t==33 and H*.12 or 0);rect(x,y,3,2,accent) end
+   for i,c in ipairs(cats) do
+    local x=374+((i-1)%2)*310;local y=162+math.floor((i-1)/2)*112
+    box(x,y,300,104,c.rgb)
+    local symbols={"A","Ω","B","C"}
+    txt(symbols[i],x+15,y+22,44,c.rgb)
+    txt(c.name,x+76,y+20,18,white)
+    local n=0;for _,p in ipairs(db.patients) do if p.cat==i then n=n+1 end end
+    txt(string.format("%02d",n).." REGISTROS",x+76,y+57,15,muted)
+   end
+  else
+   box(12,84,976,304,accent)
+   local title=({division=cats[cat].name,list="PACIENTES",archive="ARQUIVO",new="NOVO PRONTUARIO",record="PRONTUARIO CLINICO",clinical="REGISTRO CLINICO",status="CLASSIFICACAO",history="HISTORICO",emergency="PROTOCOLO DE EMERGENCIA",vitals="MONITORAMENTO CLINICO"})[page] or page
+   txt(title,28,98,28,accent)
+   local function line(t,n) txt(t,30,150+n*44,22,white) end
+   if page=="division" then line("Prontuarios: "..#list(),0);line("Atendimento clinico universal",1)
+   elseif page=="list" or page=="archive" then local a=list();local p=a[index];line(index.." / "..#a,0);line(p and ("#"..p.id.."  "..p.name) or "Nenhum paciente",1);if p then line(p.status,2) end
+   elseif page=="new" then line(patient.name,0)
+   elseif page=="record" or page=="clinical" then line("#"..patient.id.."  "..patient.name,0);line(patient.status..(patient.admitted and " / INTERNADO" or ""),1);line("D: "..(patient.diagnosis or "-"):sub(1,65),2);line("T: "..(patient.treatment or "-"):sub(1,65),3)
+   elseif page=="status" then line(patient.status,0)
+   elseif page=="history" then line((patient.history[index] or "Sem registros"):sub(1,70),0)
+   elseif page=="emergency" then line(db.emergency and "ATIVO" or "INATIVO",0)
+   elseif page=="vitals" then
+    local bpm=patient.status=="CRITICO" and 135 or patient.status=="GRAVE" and 108 or 76
+    line(bpm.." BPM / SIMULADO",0)
+    for x=30,970,25 do rect(x,200,1,170,grid) end
+    for y=200,370,25 do rect(30,y,940,1,grid) end
+    local last=285
+    for x=30,970,4 do local t=(x+phase)%120;local y=285;if t>=32 and t<40 then y=300 elseif t>=40 and t<48 then y=220 elseif t>=48 and t<56 then y=320 end;seg(x-4,last,x,y,accent);last=y end
+   end
   end
-  g.updateDisplay(id)
+ end
+ g.updateDisplay(id)
  end
 end
 local function draw() setup();surfaces();paint() end
