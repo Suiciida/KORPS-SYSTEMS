@@ -78,8 +78,8 @@ local function native()
  for i,b in pairs(buttons) do
   local c=(i-1)%5;local r=math.floor((i-1)/5)
   local x1=math.floor(c*w/5)+1;local x2=math.floor((c+1)*w/5);local y1=math.floor(r*h/3)+1;local y2=math.floor((r+1)*h/3)
-  m.setBackgroundColor(b.color or colors.cyan);m.setTextColor(colors.black)
-  for y=y1,y2 do m.setCursorPos(x1,y);m.write(string.rep(" ",x2-x1+1)) end
+  m.setBackgroundColor(colors.gray);m.setTextColor(b.color or colors.white)
+  for y=y1+1,y2-1 do m.setCursorPos(x1+1,y);m.write(string.rep(" ",math.max(0,x2-x1-1))) end
   local s=b.label:sub(1,x2-x1+1);m.setCursorPos(x1+math.floor((x2-x1+1-#s)/2),math.floor((y1+y2)/2));m.write(s)
  end
  if page=="keyboard" then m.setBackgroundColor(colors.black);m.setTextColor(colors.white);m.setCursorPos(1,math.floor(h/3));m.write(input:sub(-w)) end
@@ -102,19 +102,22 @@ local function paint()
   local function txt(s,x,y,size,c) g.drawText(id,tostring(s),math.floor(x),math.floor(y),table.unpack({c[1],c[2],c[3],"DejaVu Sans",math.max(8,math.floor(size)),"plain"})) end
   local white={230,242,247};local muted={130,160,175}
   g.clear(id,9,19,28);rect(0,0,W,3,accent);rect(0,H-3,W,3,{24,48,60})
-  local size=math.max(9,math.min(H*.16,W/24))
+  local size=math.max(10,math.min(H*.20,W/19))
   local function line(s,n,c) txt(s,8,8+n*size*1.35,size,c or white) end
   if v.row==0 then
-   local lw=math.floor(math.min(W*.45,H*2.5));pcall(g.loadPNGRegionBytes,id,logo,8,8,lw,math.floor(lw*39/152))
-   if W>100 then txt("MEDICAL DIVISION",8,H*.48,size,accent);txt(db.emergency and "EMERGENCIA ATIVA" or "SYNTHEDEN / OPERACIONAL",8,H*.72,size*.8,muted) end
+   rect(0,0,W,H,{12,25,36});rect(0,0,W,3,accent)
+   txt("KORPS",12,H*.08,H*.32,white)
+   txt("MEDICAL DIVISION",12,H*.48,H*.19,accent)
+   txt(db.emergency and "EMERGENCIA ATIVA" or "SYNTHEDEN / CENTRAL CLINICA",12,H*.76,H*.12,muted)
+   if W>H*4 then txt("SYSTEM ONLINE",W*.72,H*.15,H*.12,accent);txt("PRONTUARIOS  "..#db.patients,W*.72,H*.48,H*.15,white) end
   elseif page=="home" then
    if v.row==1 then
     local bw=W/4
-    for i,c in ipairs(cats) do local x=(i-1)*bw;local s=math.floor(math.min(H*.48,bw*.55));pcall(g.loadPNGRegionBytes,id,c.icon,math.floor(x+bw*.2),8,s,s);txt(c.name:sub(1,10),x+3,H*.62,math.min(size,bw/9),c.rgb) end
+    for i,c in ipairs(cats) do local x=(i-1)*bw;rect(x+3,5,bw-6,H-10,{19,36,47});rect(x+3,5,3,H-10,c.rgb);txt(("0"..i),x+12,H*.09,H*.22,c.rgb);txt(c.name,x+12,H*.43,math.min(H*.15,bw/12),white);local n=0;for _,p in ipairs(db.patients) do if p.cat==i then n=n+1 end end;txt(n.." REGISTROS",x+12,H*.72,H*.11,muted) end
    end
   elseif page=="division" then
    line(cats[cat].name,0,accent);line("Prontuarios: "..#list(),1);line(cats[cat].metric,2,muted)
-   local s=math.floor(math.min(H*.55,W*.2));pcall(g.loadPNGRegionBytes,id,cats[cat].icon,W-s-8,8,s,s)
+   local s=math.floor(math.min(H*.55,W*.2));txt("0"..cat,W-s-8,8,s*.7,accent)
   elseif page=="list" or page=="archive" then
    local a=list();local p=a[index];line("REGISTROS / "..index.." de "..#a,0,accent);line(p and ("#"..p.id.."  "..p.name) or "Nenhum paciente",1);if p then line(p.status,2,muted) end
   elseif page=="new" then line("NOVO PRONTUARIO",0,accent);line(patient.name,1)
