@@ -437,7 +437,7 @@ local function reportLines(i)
  if t=='' then return {'RELATORIO NAO CADASTRADO'} end; return lines
 end
 local function access(on)
- if db.legacyDoorSide then redstone.setOutput(db.legacyDoorSide,on) end
+ if db.legacyDoorSide then redstone.setOutput(db.legacyDoorSide,false) end
  unlocked=on; entry=''; denied=false; recovery=0; legacyPhase=on and 'WELCOME' or 'LOCKED'; legacyStart=os.clock(); legacyReport=1; legacyOffset=0
 end
 access(false)
@@ -515,7 +515,7 @@ local function emergency(s,w,h,v)
 end
 local repairStep,repairFeedback,repairUntil=0,'',0
 local repairSequence,repairSignal=1,0
-local repairQuestions={
+local repairBank={
  {'SINCRONIA TERMICA','DIFERENCAS: +3 / +6 / +9 / ...','4 / 7 / 13 / 22 / ?',{'31','34','36','40'},2},
  {'DECODIFICACAO HEX','A=41 B=42 C=43 D=44 E=45','44 45 43 41 44 45',{'DECADE','DECADA','DEACDE','CADEDE'},1},
  {'BALANCEAMENTO','A=2B / C=B+10 / TOTAL=90','DETERMINE O VALOR DE A',{'20','30','40','50'},3},
@@ -527,6 +527,30 @@ local repairQuestions={
  {'RESSONANCIA','CADA TERMO SOMA OS 2 ANTERIORES','3 / 5 / 8 / 13 / ?',{'18','20','21','23'},3},
  {'REINTEGRACAO','CLIQUE EM ORDEM INVERSA','NX / BIO / 33 / 23',{'NX','BIO','33','23'},{4,3,2,1}}
 }
+local repairQuestions={}
+local function newRepair()
+ local pool={}
+ for i,q in ipairs(repairBank) do pool[i]=q end
+ local a,b=math.random(3,18),math.random(2,9)
+ pool[1]={'SINCRONIA TERMICA','INCREMENTO CONSTANTE: '..b,a..' / '..(a+b)..' / '..(a+2*b)..' / ?', {tostring(a+3*b),tostring(a+3*b+1),tostring(a+2*b),tostring(a+4*b)},1}
+ local n,m=math.random(10,40),math.random(1,9)
+ pool[7]={'INTEGRIDADE','CHECKSUM: SOMA MODULO 10',n..' + '..m,{tostring((n+m)%10),tostring((n+m+1)%10),tostring((n+m+3)%10),tostring((n+m+7)%10)},1}
+ local x,y=math.random(2,12),math.random(13,22)
+ pool[9]={'RESSONANCIA','CADA TERMO SOMA OS 2 ANTERIORES',x..' / '..y..' / '..(x+y)..' / ?', {tostring(x+2*y),tostring(x+2*y+1),tostring(x+y),tostring(2*x+y)},1}
+ local previous=repairQuestions[1] and repairQuestions[1][1]
+ repeat
+  for i=#pool,2,-1 do local j=math.random(i); pool[i],pool[j]=pool[j],pool[i] end
+ until pool[1][1]~=previous
+ repairQuestions={}
+ for i,q in ipairs(pool) do
+  local order={1,2,3,4}; for j=4,2,-1 do local k=math.random(j); order[j],order[k]=order[k],order[j] end
+  local opts,map={},{}; for j,k in ipairs(order) do opts[j]=q[4][k]; map[k]=j end
+  local answer
+  if type(q[5])=='table' then answer={}; for j,k in ipairs(q[5]) do answer[j]=map[k] end else answer=map[q[5]] end
+  repairQuestions[i]={q[1],q[2],q[3],opts,answer}
+ end
+end
+newRepair()
 local function repairHit(s,x,y,w,h,a)
  local sw,sh=s.m.getSize()
  s.pixelButtons=s.pixelButtons or {}; s.pixelButtons[#s.pixelButtons+1]={x=x,y=y,w=w,h=h,action=a}
@@ -692,76 +716,25 @@ local function legacy(s)
      local t=k=='DEL' and 'APAGAR' or k=='OK' and 'OK' or k
      text(t,x+math.max(10,70-#t*7),y+16,23); key(x,y,140,58,'PK_'..k)
     end
-   elseif legacyPhase=='WELCOME' then
-    panel(30,90,740,230); local f=math.min(1,(now-legacyStart)/5); local msg='BEM-VINDO, ALEXANDRE,'; local msg2='VEIO VER ELES?'; accent(msg:sub(1,math.floor(f*65)),65,135,16); if f>0.35 then text(msg2:sub(1,math.floor((f-0.35)*50)),65,200,23) end
-    text('IDENTIDADE AUTORIZADA',65,275,15); R(65,305,670*f,3,105,205,225)
-   elseif legacyPhase=='REPORTS' then
-    panel(14,70,772,270)
-    for i,name in ipairs({'NERINE','LIEBE','LIV EMOTT'}) do local x=25+(i-1)*250; R(x,80,240,36,i==legacyReport and 35 or 20,i==legacyReport and 87 or 40,i==legacyReport and 98 or 54); text(name,x+12,88,20); key(x,80,240,36,'PK_REPORT'..i) end
-    local lines=reportLines(legacyReport); legacyOffset=math.max(0,math.min(legacyOffset,math.max(0,#lines-7)))
-    for i=1,7 do if lines[i+legacyOffset] then if i%2==0 then R(24,125+(i-1)*23,730,22,20,36,48) end; text(lines[i+legacyOffset],30,130+(i-1)*23,15) end end
-    R(765,125,5,160,36,55,68); R(765,125+math.floor(130*legacyOffset/math.max(1,#lines-7)),5,30,105,205,225)
-    R(25,300,170,32,23,42,54); text('ANTERIOR',35,308,16); key(25,300,170,32,'PK_UP')
-    R(205,300,170,32,23,42,54); text('PROXIMO',215,308,16); key(205,300,170,32,'PK_DOWN')
-    R(400,300,370,32,35,87,98); text('SETOR CRIOGENICO',415,308,15); key(400,300,370,32,'PK_CAPSULES')
-   elseif recovery>0 then
-    local f=math.max(0,math.min(1,1-recovery/20))
-    panel(40,85,720,245); accent('ACESSO VALIDADO',64,110,30)
-    text(({'BUSCANDO SETOR','RESTABELECENDO LINK','SINCRONIZANDO CAPSULAS','RECUPERANDO SINAIS VITAIS'})[math.min(4,math.floor(f*4)+1)],64,175,20)
-    R(64,240,672,18,35,52,65); if f>0 then R(64,240,672*f,18,105,205,225) end
-    accent(string.format('%03d%%',math.floor(f*100)),64,275,26)
    else
-    local now=os.clock()
-    local elapsed=now-legacyStart
-    local critical=elapsed>=5 and elapsed<9
-    local thaw=elapsed>=9 and elapsed<29
-    local silence=elapsed>=29 and elapsed<37
-    local revive=elapsed>=37 and elapsed<52
-    local awake=elapsed>=52
-    local progress=math.max(0,math.min(1,(elapsed-9)/20))
-    local strength=math.max(0,math.min(1,(elapsed-37)/15))
-    local danger=critical or thaw or silence
-    if critical then
-     local flash=math.floor(now*3)%2==0
-     R(0,58,800,284,flash and 65 or 28,9,17)
-     R(22,72,756,3,245,65,75); R(22,327,756,3,245,65,75)
-     T('ERRO CRITICO',170,100,32,255,flash and 85 or 170,100)
-     T('TRES OCUPANTES EM PERIGO',65,165,16,255,195,195)
-     text('FALHA NA PRESERVACAO',65,205,16)
-     text('INICIANDO DESPERTAR FORCADO',65,245,15)
-     for k=1,6 do local yy=75+(math.floor(now*53)+k*47)%245; R(25,yy,15+(k*13)%50,2,160,35,45) end
+    local t=now-legacyStart
+    panel(14,70,772,270)
+    if t<6 then
+     accent('ARQUIVO LEGACY / CORROMPIDO',30,85,20)
+     text('RAIZ-002 // FRAGMENTOS RECUPERADOS',30,125,15)
+     text('REGISTRO: [DADOS IRRECUPERAVEIS]',30,160,15)
+     text('ORIGEM: ## / FALHA DE INTEGRIDADE',30,195,15)
+     for i=1,12 do R(30+(i*59+math.floor(t*70))%680,225+i*5,40,2,145,55,65) end
     else
-     for i,name in ipairs({'NERINE','LIEBE'}) do
-      local x=14+(i-1)*260
-      local target=i==1 and 48 or 72
-      local bpm=math.max(1,math.floor(target*(0.25+0.75*strength)+math.sin(now*(revive and 3 or 0.4)+i)*(revive and 4*(1-strength) or 1)))
-      local rr,gg,bb=105,205,225
-      if danger then rr,gg,bb=245,75,85 elseif revive then rr,gg,bb=240,185,95 elseif awake then rr,gg,bb=100,224,172 end
-      panel(x,70,248,265); accent(name,x+14,82,23)
-      R(x+220,84,12,12,rr,gg,bb)
-      T(thaw and 'DESPERTAR FORCADO' or silence and 'SEM RESPOSTA' or revive and 'RECUPERACAO' or awake and 'ESTAVEL' or 'CRIOSTASE ESTAVEL',x+14,116,15,rr,gg,bb)
-      text((revive or awake) and string.format('%02d BPM',bpm) or '-- BPM',x+14,145,23)
-      T(thaw and string.format('PROTOCOLO / %d%%',math.floor(progress*100)) or silence and 'SEM SINAIS VITAIS' or revive and 'SINAL VITAL FRACO' or awake and 'SINAL ESTABILIZADO' or 'PRESERVACAO ATIVA',x+14,181,15,rr,gg,bb)
-      R(x+12,205,224,112,8,20,28)
-      for k=0,10 do R(x+12+k*22,205,1,112,24,45,56) end
-      for k=0,5 do R(x+12,205+k*22,224,1,24,45,56) end
-      local prev=260; local sweep=math.floor(now*32)%220
-      for j=0,54 do
-       local p=(j+math.floor(now*12))%math.max(6,math.floor(720/bpm))
-       local wave=(p==2 and -8 or p==3 and -40 or p==4 and 35 or p==5 and -12 or 0)
-       local yy=260+math.floor(wave*strength)
-       R(x+14+j*4,math.min(prev,yy),4,math.abs(prev-yy)+2,rr,gg,bb); prev=yy
-      end
-      if thaw then R(x+14,307,220,8,45,38,42); R(x+14,307,math.max(1,220*progress),8,rr,gg,bb)
-      elseif awake then
-       R(x+14+sweep,205,3,78,rr,gg,bb)
-      else R(x+14+sweep,205,3,112,rr,gg,bb) end
-     end
-     panel(534,70,248,265); accent('LIV EMOTT',548,82,20); local rr,gg,bb=105,205,225; if danger then rr,gg,bb=245,75,85 elseif revive then rr,gg,bb=240,185,95 elseif awake then rr,gg,bb=100,224,172 end; T(thaw and 'DESPERTAR FORCADO' or silence and 'SEM RESPOSTA' or revive and 'RECUPERACAO' or awake and 'ESTAVEL' or 'CRIOSTASE ESTAVEL',548,116,15,rr,gg,bb); text('BPM: CLASSIFICADO',548,145,15); T(thaw and string.format('PROTOCOLO / %d%%',math.floor(progress*100)) or silence and 'SEM SINAIS VITAIS' or revive and 'SINAL VITAL FRACO' or awake and 'SINAL ESTABILIZADO' or 'PRESERVACAO ATIVA',548,181,15,rr,gg,bb); R(546,205,224,112,8,20,28); for k=0,10 do R(546+k*22,205,1,112,24,45,56) end; for k=0,5 do R(546,205+k*22,224,1,24,45,56) end; T('BIOMETRIA RESTRITA',550,250,15,rr,gg,bb); if thaw then R(548,307,220,8,45,38,42); R(548,307,math.max(1,220*progress),8,rr,gg,bb) end
-    end
-    if awake then
-     R(14,320,772,24,17,39,43)
-     T('TRES OCUPANTES ESTAVEIS',28,325,15,100,224,172)
+     local f=fs.open('nexus_intercept_coord.txt','r'); local coord=f and f.readLine(); if f then f.close() end
+     accent('TRANSMISSAO INTERCEPTADA',30,85,20)
+     text('ORIGEM DO SINAL',30,125,15)
+     text(coord and coord~='' and coord or 'COORDENADA NAO CADASTRADA',30,155,20)
+     if t>=12 then
+      if db.legacyDoorSide and db.legacyDoorSide~=db.wakeSide then redstone.setOutput(db.legacyDoorSide,true) end
+      T('ELEVADOR DO ACESSO RESTRITO',30,235,18,100,224,172)
+      T('LIBERADO',30,270,25,100,224,172)
+     else text('VALIDANDO ACESSO RESTRITO...',30,235,15) end
     end
    end
    R(14,350,772,36,23,42,54); text(unlocked and 'SAIR / BLOQUEAR ACESSO' or 'RETORNAR / CENTRAL COMMAND',28,359,15); key(14,350,772,36,'PK_BACK')
@@ -799,34 +772,15 @@ local function legacy(s)
   end
   tile(2,h-2,w-2,2,'< RETORNAR','PK_BACK',C.lightGray,C.gray); return
  end
- if recovery>0 then
-  local mid=math.floor(h/2); local f=1-recovery/20
-  center(s,mid-4,'ACESSO VALIDADO',C.lime)
-  center(s,mid-2,({'BUSCANDO SETOR','RESTABELECENDO LINK','SINCRONIZANDO CAPSULAS','RECUPERANDO SINAIS VITAIS'})[math.min(4,math.floor(f*4)+1)],C.cyan)
-  band(5,mid,w-8,'',C.white,C.gray); put(s,5,mid,string.rep(' ',math.floor((w-8)*f)),C.white,C.cyan)
-  center(s,mid+2,string.format('%03d%%',math.floor(f*100)),C.white); return
+ local t=os.clock()-legacyStart
+ if t<6 then center(s,5,'ARQUIVO CORROMPIDO',C.red); center(s,7,'RAIZ-002 / DADOS IRRECUPERAVEIS',C.cyan)
+ else
+  local f=fs.open('nexus_intercept_coord.txt','r'); local coord=f and f.readLine(); if f then f.close() end
+  center(s,5,'ORIGEM DA TRANSMISSAO',C.cyan); center(s,7,coord or 'COORDENADA NAO CADASTRADA',C.white)
+  if t>=12 then if db.legacyDoorSide and db.legacyDoorSide~=db.wakeSide then redstone.setOutput(db.legacyDoorSide,true) end; center(s,10,'ELEVADOR DO ACESSO RESTRITO LIBERADO',C.lime) end
  end
- center(s,3,'SETOR CRIOGENICO SUBTERRANEO',C.cyan)
- local cw=math.floor((w-5)/2); local gy=math.floor(h*0.55); local gh=math.max(5,math.min(9,h-gy-7)); local now=os.clock()
- for i,name in ipairs({'NERINE','LIEBE'}) do
-  local x=2+(i-1)*(cw+2); local bpm=(i==1 and 48 or 72)+math.floor(math.sin(now/5+i)*2)
-  band(x,5,cw,name,C.black,C.cyan)
-  band(x,7,cw,'CRIOGENIA DESATIVADA',C.white,C.red)
-  band(x,9,cw,string.format('%02d BPM',bpm),C.lime,C.gray)
-  band(x,11,cw,'SINAL VITAL DETECTADO',C.lime,C.black)
-  for y=gy,gy+gh-1 do put(s,x,y,string.rep(y%2==0 and '.' or ' ',cw),C.blue) end
-  local mid=gy+math.floor(gh/2); local prev=mid; local sweep=math.floor(now*8)%cw
-  for j=0,cw-1 do
-   local p=((j-sweep)%cw)%math.max(8,math.floor(480/bpm)); local dy= p==2 and -1 or p==3 and -math.floor(gh/2) or p==4 and math.floor((gh-1)/2) or p==5 and -1 or 0
-   local yy=mid+dy; local col=((sweep-j)%cw)<math.floor(cw*0.75) and C.lime or C.blue
-   for y=math.min(prev,yy),math.max(prev,yy) do put(s,x+j,y,y==yy and '-' or '|',col) end
-   prev=yy
-  end
-  put(s,x+sweep,gy,'v',C.white)
-  band(x,gy+gh,cw,'ECG / LINK ATIVO',C.lightGray,C.black)
- end
- center(s,h-5,'ACESSO AUTORIZADO // ANDAR INFERIOR',C.lime)
  tile(3,h-2,w-4,2,'< SAIR / BLOQUEAR ACESSO','PK_BACK',C.lightGray,C.gray)
+
 end
 local function dashboard(s,r)
  if not s.m.native then return false end
@@ -1137,8 +1091,8 @@ local function wakePoll()
  if wakeState=='WAIT' and high and not wakeLast then wakeState='BOOT'; wakeStart=os.clock(); wakeResetPages() end
  wakeLast=high
  if wakeState=='BOOT' and os.clock()-wakeStart>=6 then
-  wakeState='ON'; db.wakeArmed=false; db.securityRecovered=false; db.intrusion=true; db.failure=true; db.mode=4; db.elapsed=0; db.stage=1; db.paused=false
-  wakeResetPages(); log('SEGURANCA: inicializacao / acesso externo de origem desconhecida.'); save(DB,db)
+  wakeState='ON'; db.wakeArmed=false; db.securityRecovered=false; db.intrusion=false; db.failure=true; db.mode=4; db.elapsed=0; db.stage=1; db.paused=false
+  wakeResetPages(); log('NEXUS: inicializacao / instabilidade detectada.'); save(DB,db)
  end
 end
 local function wakeScreen(s,r)
@@ -1152,7 +1106,7 @@ local function wakeScreen(s,r)
    if t<0.7 then R(0,198,800,2,105,205,225); return end
    L(260,55,280)
    T('KORPS / '..r,30,165,22,180,225,240)
-   local lines={'ENERGIA RESTABELECIDA','INICIALIZANDO SISTEMAS','SINCRONIZANDO REDE','VERIFICANDO INTEGRIDADE','ACESSO EXTERNO DETECTADO'}
+   local lines={'ENERGIA RESTABELECIDA','INICIALIZANDO SISTEMAS','SINCRONIZANDO REDE','VERIFICANDO INTEGRIDADE','INSTABILIDADE DETECTADA'}
    for i=1,math.min(5,math.floor(t)) do T(lines[i],30,195+(i-1)*27,15,i==5 and 245 or 105,i==5 and 75 or 205,i==5 and 75 or 225) end
    R(30,350,740,8,25,40,50); R(30,350,math.max(1,740*math.min(1,t/6)),8,t>=5 and 245 or 105,t>=5 and 75 or 205,t>=5 and 75 or 225)
    if t>=5 then for i=1,8 do R((i*97+math.floor(t*150))%730,40+i*37,55,2,180,30,45) end end
@@ -1327,7 +1281,7 @@ while true do
     if r=='TERMINAL 02' and bt.action:sub(1,4)=='FIX_' then
      if bt.action=='FIX_DONE' and repairSignal>0 and os.clock()-repairSignal>=9 then repairSignal=0; s.page='HOME'; s.dashboardSignature=nil
      elseif db.failure and not db.securityRecovered and db.elapsed<600 then
-      if bt.action=='FIX_START' and s.page=='HOME' then repairStep=1; repairSequence=1; repairFeedback=''; repairUntil=0
+      if bt.action=='FIX_START' and s.page=='HOME' then newRepair(); repairStep=1; repairSequence=1; repairFeedback=''; repairUntil=0
       elseif bt.action=='FIX_BACK' then repairStep=0
       elseif repairStep>0 and bt.action:match('^FIX_%d$') then
        local expected=repairQuestions[repairStep][5]
@@ -1336,10 +1290,10 @@ while true do
         if type(expected)=='table' and repairSequence<#expected then repairSequence=repairSequence+1
         else
          repairStep=repairStep+1; repairSequence=1; repairFeedback='VALIDADO'; repairUntil=os.clock()+1
-         if repairStep>#repairQuestions then repairStep=0; repairSignal=os.clock(); db.securityRecovered=true; db.intrusion=false; log('NX-001: acesso externo revogado / danos biologicos persistem.'); save(DB,db) end
+         if repairStep>#repairQuestions then repairStep=0; repairSignal=0; db.securityRecovered=true; db.intrusion=false; log('NX-001: acesso externo revogado / danos biologicos persistem.'); save(DB,db) end
         end
        else
-        repairStep=0; repairSequence=1; s.page='HOME'; s.dashboardSignature=nil
+        newRepair(); repairStep=1; repairSequence=1; repairFeedback='ERRO / NOVA SEQUENCIA / -30S'; repairUntil=os.clock()+3; s.dashboardSignature=nil
         db.elapsed=math.min(600,db.elapsed+30*600/db.duration); db.stage=math.min(6,math.floor(db.elapsed/120)+1)
         log('NX-001: erro de recuperacao / penalidade 30s.'); save(DB,db)
        end
