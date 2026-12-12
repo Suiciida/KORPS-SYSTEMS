@@ -291,6 +291,7 @@ local G=(function()
   end
   local nativeActive=false
   q.native=function(paint,partial)
+   if not id then local ok,a,b=pcall(getId,n); if ok then id,info=a,b end end
    if not id then diagnostic('Sem display vinculado'); return false end
    local ok,e=pcall(function()
     local pw,ph=info.pixelWidth,info.pixelHeight
@@ -306,7 +307,7 @@ local G=(function()
    end); nativeActive=ok
    local status=ok and 'NATIVE OK' or ('NATIVE ERROR '..tostring(e))
    if renderStatus[n]~=status then renderStatus[n]=status; local f=fs.open('nexus_render.db','w'); if f then for k,v in pairs(renderStatus) do f.writeLine(k..' '..v) end; f.close() end end
-   if not ok then prev={}; diagnostic(e) end; return ok
+   if not ok then prev={}; diagnostic(e); id=nil; info=nil end; return ok
   end
   local function renderGPU(changed)
    local pw,ph=info.pixelWidth,info.pixelHeight; local cw,ch=pw/w,ph/h; local size=math.max(1,math.floor(math.min(ch*.83,cw*1.5))); local font='Monospaced'
@@ -610,7 +611,7 @@ local function nexus(s,r)
   local v=values(); local alert=db.failure; local rr,gg,bb=95,190,215; if alert then rr,gg,bb=245,65,65 end
   local progress=alert and math.max(0,math.min(1,(db.elapsed or 0)/600)) or 0
   local signature=tostring(alert)..':'..statusName()..':'..math.floor(progress*76)
-  local full=s.nativeSignature~=signature or s.lastNativePage~='NEXUS'
+  local full=s.nativeSignature~=signature or s.lastNativePage~='NEXUS' or (r=='NEXUS' and (not s.lastTreeRefresh or os.clock()-s.lastTreeRefresh>=5))
   s.buttons={}; s.pixelButtons=nil
   if r~='NEXUS' then
    local w,h=s.m.getSize(); s.pixelButtons={{x=650,y=8,w=138,h=36,action='HOME'}}
@@ -638,7 +639,7 @@ local function nexus(s,r)
    if alert then local remain=math.max(0,db.duration*(1-db.elapsed/600)); T(string.format('%02d:%02d',math.floor(remain/60),math.floor(remain)%60),650,351,22,rr,gg,bb) else T('PRESERVACAO ATIVA',490,355,15,rr,gg,bb) end
    R(24,379,752,3,35,52,65); R(24+(math.floor(os.epoch('utc')/30)%700),379,52,3,rr,gg,bb)
   end,not full)
-  if ok then s.nativeSignature=signature; s.lastNativePage='NEXUS'; return end; s.nativeSignature=nil; s.pixelButtons=nil
+  if ok then s.nativeSignature=signature; s.lastNativePage='NEXUS'; if full then s.lastTreeRefresh=os.clock() end; return end; s.nativeSignature=nil; s.pixelButtons=nil
   if s.name and s.name:match('^cce_gpu_') then
    local f=fs.open('nexus_cce_error.log','a'); if f then f.writeLine('NEXUS native returned false: '..s.name); f.close() end
    return
@@ -1129,6 +1130,7 @@ local wakeState=db.wakeArmed and 'WAIT' or 'ON'
 local wakeStart=0
 local wakeLast=false
 local function wakeResetPages()
+ for _,s in pairs(screens) do s.waitBlank=false; s.nativeSignature=nil; s.lastNativePage=nil; s.lastTreeRefresh=nil end
  access(false); logged=false; loginEntry=''; repairStep=0; repairSignal=0
  for r,s in pairs(screens) do if r~='NEXUS' then s.page='HOME'; s.buttons={}; s.pixelButtons=nil; s.dashboardSignature=nil; s.nativeSignature=nil; s.lastNativePage=nil end end
 end
@@ -1169,8 +1171,9 @@ local function render()
   local s=screens[r]
   if s then
    local m=s.m
-   if m.beginFrame then m.beginFrame() end
    local ok,err=pcall(function()
+    if r~='NEXUS' and wakeState=='WAIT' and s.waitBlank then return end
+    if m.beginFrame then m.beginFrame() end
     if r=='NEXUS' then nexus(s,r) elseif wakeState~='ON' then wakeScreen(s,r) else terminal(s,r) end
     if m.beginFrame and m.nativeStatus~='ok' and wakeState=='ON' and not (r=='TERMINAL 03' and db.intrusion) then
      local reason=m.nativeError or 'Native renderer not selected'
@@ -1181,8 +1184,10 @@ local function render()
      m.native(function(R,T) R(0,0,800,400,8,14,20); T('KORPS / FALHA GRAFICA',20,24,24,245,75,75); T(s.page,20,80,20,205,225,235); T('NEXUS_RENDER_ERRORS.LOG',20,130,16,205,225,235) end)
     else s.lastRenderError=nil end
     m.flush()
+    s.waitBlank=r~='NEXUS' and wakeState=='WAIT'
    end)
    if not ok then
+    s.waitBlank=false
     local msg=r..' '..s.page..' '..tostring(err)
     if s.lastRenderError~=msg then local f=fs.open('nexus_render_errors.log','a'); if f then f.writeLine(msg); f.close() end end
     s.lastRenderError=msg; s.dashboardSignature=nil; s.nativeSignature=nil; s.lastNativePage=nil
