@@ -684,17 +684,17 @@ local function intrusion(s)
 end
 local legacyRecording={
  {0,'SISTEMA','RECUPERANDO REGISTRO DE AUDIO...'},
- {3,'ALEXANDRE','Qual e a situacao dos pesquisadores?'},
- {7,'CIENTISTA DESCONHECIDO','As capsulas continuam em criostase.'},
- {11,'CIENTISTA DESCONHECIDO','A preservacao esta comprometida.'},
- {15,'ALEXANDRE','Existe alguma forma de acorda-los?'},
- {19,'CIENTISTA DESCONHECIDO','Ainda nao. O risco e muito elevado.'},
- {23,'CIENTISTA DESCONHECIDO','Precisamos estabilizar os sistemas.'},
+ {3,'ALEXANDRE','Como foi o procedimento de criostase?'},
+ {7,'CIENTISTA DESCONHECIDO','Os pesquisadores foram acomodados.'},
+ {11,'CIENTISTA DESCONHECIDO','Todos os sinais vitais estao estaveis.'},
+ {15,'ALEXANDRE','E os sistemas de preservacao?'},
+ {19,'CIENTISTA DESCONHECIDO','Operando dentro dos parametros.'},
+ {23,'CIENTISTA DESCONHECIDO','A criostase seguira conforme o protocolo.'},
  {27,'ALEXANDRE','Mantenha o acesso restrito bloqueado.'},
- {31,'ALEXANDRE','Nao podemos perder mais ninguem.'},
+ {31,'ALEXANDRE','Avise-me quando estiverem prontos.'},
  {35,'SISTEMA','[ PORTA ABRINDO / RUIDO AMBIENTE ]'},
  {39,'ALEXANDRE','Madeline? O que voce faz aqui?'},
- {44,'SISTEMA','[ GRAVACAO INTERROMPIDA ]'}
+ {44,'SISTEMA','[ FIM DO REGISTRO RECUPERADO ]'}
 }
 local function legacy(s)
  if not unlocked and legacyPhase=='RECORDING' then
