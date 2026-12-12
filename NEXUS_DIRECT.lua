@@ -1124,6 +1124,44 @@ for frame=1,8 do
  sleep(0.15)
 end
 local routeSnapshot=''
+local wakeState=db.wakeArmed and 'WAIT' or 'ON'
+local wakeStart=0
+local wakeLast=false
+local function wakeResetPages()
+ access(false); logged=false; loginEntry=''; repairStep=0; repairSignal=0
+ for r,s in pairs(screens) do if r~='NEXUS' then s.page='HOME'; s.buttons={}; s.pixelButtons=nil; s.dashboardSignature=nil; s.nativeSignature=nil; s.lastNativePage=nil end end
+end
+local function wakePoll()
+ if not db.wakeArmed or not db.wakeSide then return end
+ local high=redstone.getInput(db.wakeSide)
+ if wakeState=='WAIT' and high and not wakeLast then wakeState='BOOT'; wakeStart=os.clock(); wakeResetPages() end
+ wakeLast=high
+ if wakeState=='BOOT' and os.clock()-wakeStart>=6 then
+  wakeState='ON'; db.wakeArmed=false; db.securityRecovered=false; db.intrusion=true; db.failure=true; db.mode=4; db.elapsed=0; db.stage=1; db.paused=false
+  wakeResetPages(); log('SEGURANCA: inicializacao / acesso externo de origem desconhecida.'); save(DB,db)
+ end
+end
+local function wakeScreen(s,r)
+ s.buttons={}; s.pixelButtons=nil; s.dashboardSignature=nil
+ local m=s.m
+ local t=os.clock()-wakeStart
+ if m.native then
+  m.native(function(R,T,L)
+   R(0,0,800,400,0,0,0)
+   if wakeState=='WAIT' then return end
+   if t<0.7 then R(0,198,800,2,105,205,225); return end
+   L(260,55,280)
+   T('KORPS / '..r,30,165,22,180,225,240)
+   local lines={'ENERGIA RESTABELECIDA','INICIALIZANDO SISTEMAS','SINCRONIZANDO REDE','VERIFICANDO INTEGRIDADE','ACESSO EXTERNO DETECTADO'}
+   for i=1,math.min(5,math.floor(t)) do T(lines[i],30,195+(i-1)*27,15,i==5 and 245 or 105,i==5 and 75 or 205,i==5 and 75 or 225) end
+   R(30,350,740,8,25,40,50); R(30,350,math.max(1,740*math.min(1,t/6)),8,t>=5 and 245 or 105,t>=5 and 75 or 205,t>=5 and 75 or 225)
+   if t>=5 then for i=1,8 do R((i*97+math.floor(t*150))%730,40+i*37,55,2,180,30,45) end end
+  end)
+ else
+  m.setBackgroundColor(C.black); m.clear()
+  if wakeState=='BOOT' then center(s,3,'KORPS / BOOT',C.cyan); center(s,5,t>=5 and 'ACESSO EXTERNO DETECTADO' or 'INICIALIZANDO SISTEMAS',t>=5 and C.red or C.cyan) end
+ end
+end
 local function render()
  local routes={}
  for _,r in ipairs(roles) do
@@ -1132,8 +1170,8 @@ local function render()
    local m=s.m
    if m.beginFrame then m.beginFrame() end
    local ok,err=pcall(function()
-    if r=='NEXUS' then nexus(s,r) else terminal(s,r) end
-    if m.beginFrame and m.nativeStatus~='ok' and (true) and not (r=='TERMINAL 03' and db.intrusion) then
+    if r=='NEXUS' then nexus(s,r) elseif wakeState~='ON' then wakeScreen(s,r) else terminal(s,r) end
+    if m.beginFrame and m.nativeStatus~='ok' and wakeState=='ON' and not (r=='TERMINAL 03' and db.intrusion) then
      local reason=m.nativeError or 'Native renderer not selected'
      local f=fs.open('nexus_render_errors.log','a'); local signature=r..' '..s.page..' '..reason
      if f then if s.lastRenderError~=signature then f.writeLine(signature) end; f.close() end
@@ -1159,7 +1197,7 @@ local selected=1
 local editing=false
 local buffer=''
 local notice=''
-local options={'RESTAURAR ESTABILIDADE','INICIAR INSTABILIDADE','DURACAO DA FALHA','PAUSAR / RETOMAR','REINICIAR DEGRADACAO','ATIVAR INVASAO / NEXUS','ENCERRAR INVASAO','ALTERAR PASS-KEY','BLOQUEAR SETOR INFERIOR','INVADIR REPLIKAS','INVASAO GERAL','ENCERRAR INVASAO REPLIKAS','EDITAR RELATORIO NERINE','EDITAR RELATORIO LIEBE','CONFIGURAR SAIDA PORTA LEGACY','DEFINIR PIN SISTEMA','COORDENADA INTERCEPTADA','EDITAR RELATORIO LIV EMOTT'}
+local options={'RESTAURAR ESTABILIDADE','INICIAR INSTABILIDADE','DURACAO DA FALHA','PAUSAR / RETOMAR','REINICIAR DEGRADACAO','ATIVAR INVASAO / NEXUS','ENCERRAR INVASAO','ALTERAR PASS-KEY','BLOQUEAR SETOR INFERIOR','INVADIR REPLIKAS','INVASAO GERAL','ENCERRAR INVASAO REPLIKAS','EDITAR RELATORIO NERINE','EDITAR RELATORIO LIEBE','CONFIGURAR SAIDA PORTA LEGACY','DEFINIR PIN SISTEMA','COORDENADA INTERCEPTADA','EDITAR RELATORIO LIV EMOTT','ENTRADA REDSTONE BOOT','ARMAR BOOT / TELAS OFF','CANCELAR BOOT / TELAS ON'}
 local function panel()
  local w,h=term.getSize()
  term.setBackgroundColor(C.black); term.setTextColor(C.cyan); term.clear()
@@ -1195,6 +1233,11 @@ local function activate()
  elseif selected==13 or selected==14 or selected==17 or selected==18 then
   local path=selected==18 and legacyFiles[3] or (selected<=14 and legacyFiles[selected-12] or 'nexus_intercept_coord.txt'); if not fs.exists(path) then local f=fs.open(path,'w'); if f then f.close() end end
   term.setBackgroundColor(C.black); term.setTextColor(C.white); term.clear(); term.setCursorPos(1,1); shell.run('edit',path); notice='Relatorio atualizado.'
+ elseif selected==19 then
+  local sides={'front','back','left','right','top','bottom'}; local idx=0; for i,v in ipairs(sides) do if db.wakeSide==v then idx=i end end; repeat idx=idx+1 until sides[idx]~=db.legacyDoorSide or idx>#sides; db.wakeSide=sides[idx]; wakeLast=false; notice='Entrada boot: '..tostring(db.wakeSide or 'desativada')
+ elseif selected==20 then
+  if not db.wakeSide or db.wakeSide==db.legacyDoorSide then notice='Configure entrada boot independente.' else db.wakeArmed=true; wakeState='WAIT'; wakeLast=redstone.getInput(db.wakeSide); wakeResetPages(); notice='Armado: aguarda novo pulso.' end
+ elseif selected==21 then db.wakeArmed=false; wakeState='ON'; wakeResetPages(); notice='Boot remoto cancelado.'
  elseif selected>=10 then
   if tick-lastReply>=30 then notice='REPLIKAS OFFLINE: comando nao enviado.' else
    pending=tostring(os.epoch('utc')); rednet.send(66,{kind='control',id=pending,on=selected~=12},protocol); notice='Aguardando confirmacao.'
@@ -1211,12 +1254,13 @@ while true do
  if e=='timer' and a==touchTimer then
   touchTimer=os.startTimer(0.05)
   for r,s in pairs(screens) do
-   if r~='NEXUS' and s.m.pollTouch then
+   if wakeState=='ON' and r~='NEXUS' and s.m.pollTouch then
     local x,y=s.m.pollTouch()
     if x then os.queueEvent('nexus_gpu_touch',s.name,x,y) end
    end
   end
  elseif e=='timer' and a==timer then local now=os.epoch('utc'); local dt=math.max(0,(now-lastTick)/1000); lastTick=now; timer=os.startTimer(0.15); tick=tick+1; recovery=math.max(0,recovery-1); if unlocked and legacyPhase=='WELCOME' and os.clock()-legacyStart>=5 then legacyPhase='REPORTS' end
+  wakePoll()
   if db.failure and not db.paused and (db.elapsed or 0)<600 then
    db.elapsed=math.min(600,(db.elapsed or 0)+dt*600/db.duration)
    local i=db.stage or 1
@@ -1226,6 +1270,7 @@ while true do
   end
   if tick%10==0 then openLink(); rednet.send(66,{kind='query'},protocol) end
   connect(); render(); if tick%4==0 then panel() end
+ elseif e=='redstone' then wakePoll(); render()
  elseif e=='rednet_message' and a==66 and c==protocol and type(b)=='table' then
   if b.kind=='snapshot' and type(b.records)=='table' then remote=b; lastReply=tick; save('replikas_cache.db',remote)
   elseif b.kind=='ack' and pending and b.id==pending then pending=nil; notice='REPLIKAS: comando confirmado.' end
@@ -1246,7 +1291,7 @@ while true do
  elseif e=='peripheral' or e=='peripheral_detach' or e=='monitor_resize' then
   if e=='peripheral_detach' then for r,s in pairs(screens) do if s.name==a then screens[r]=nil end end end
   connect(); render()
- elseif e=='monitor_touch' or e=='nexus_gpu_touch' or e=='cce_monitor_touch' then
+ elseif wakeState=='ON' and (e=='monitor_touch' or e=='nexus_gpu_touch' or e=='cce_monitor_touch') then
   local px,py
   if e=='cce_monitor_touch' then
    local pw,ph=a=='cce_gpu_1' and 320 or 192,a=='cce_gpu_1' and 192 or 128
