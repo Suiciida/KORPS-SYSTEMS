@@ -682,7 +682,46 @@ local function intrusion(s)
  banner(h-2,'ACESSO LOCAL BLOQUEADO')
  center(s,h,'UNKNOWN SIGNAL // '..string.format('%04X',(tick*7919)%65536),C.red)
 end
+local legacyRecording={
+ {0,'SISTEMA','RECUPERANDO REGISTRO DE AUDIO...'},
+ {3,'ALEXANDRE','Qual e a situacao dos pesquisadores?'},
+ {7,'CIENTISTA DESCONHECIDO','As capsulas continuam em criostase.'},
+ {11,'CIENTISTA DESCONHECIDO','A preservacao esta comprometida.'},
+ {15,'ALEXANDRE','Existe alguma forma de acorda-los?'},
+ {19,'CIENTISTA DESCONHECIDO','Ainda nao. O risco e muito elevado.'},
+ {23,'CIENTISTA DESCONHECIDO','Precisamos estabilizar os sistemas.'},
+ {27,'ALEXANDRE','Mantenha o acesso restrito bloqueado.'},
+ {31,'ALEXANDRE','Nao podemos perder mais ninguem.'},
+ {35,'SISTEMA','[ PORTA ABRINDO / RUIDO AMBIENTE ]'},
+ {39,'ALEXANDRE','Madeline? O que voce faz aqui?'},
+ {44,'SISTEMA','[ GRAVACAO INTERROMPIDA ]'}
+}
 local function legacy(s)
+ if not unlocked and legacyPhase=='RECORDING' then
+  local t=os.clock()-legacyStart
+  local idx=1; for i,v in ipairs(legacyRecording) do if t>=v[1] then idx=i end end
+  local v=legacyRecording[idx]
+  s.buttons={}; s.pixelButtons={}
+  if s.m.native then
+   s.m.native(function(R,T,L)
+    R(0,0,800,400,5,10,17); L(14,10,145)
+    T('LEGACY / REGISTRO DE AUDIO',180,15,20,110,205,225)
+    R(20,65,760,155,12,25,35)
+    T('REC / ARQUIVO RECUPERADO',35,75,15,235,85,95)
+    for i=0,69 do local h=idx==#legacyRecording and 2 or 5+math.abs(math.sin(i*1.71+t*9)*math.cos(i*.31-t*4))*95; R(35+i*10,150-h/2,5,h,90,180,205) end
+    T(v[2],35,235,18,110,205,225)
+    T(v[3],35,275,15,225,235,240)
+    R(35,315,730,4,30,50,65); R(35,315,math.max(1,730*math.min(1,t/47)),4,105,205,225)
+    if t>=47 then R(410,340,355,45,25,65,75); T('CONTINUAR / PASS-KEY',425,353,15,225,235,240); repairHit(s,410,340,355,45,'PK_CONTINUE') end
+    R(35,340,350,45,25,40,55); T('RETORNAR',50,353,15,225,235,240); repairHit(s,35,340,350,45,'PK_BACK')
+   end)
+  else
+   local w,h=base(s,'LEGACY','REGISTRO DE AUDIO'); center(s,5,v[2],C.cyan); put(s,2,8,v[3],C.white)
+   if t>=47 then button(s,2,h-5,w-2,'CONTINUAR / PASS-KEY','PK_CONTINUE') end
+   button(s,2,h-4,w-2,'RETORNAR','PK_BACK')
+  end
+  return
+ end
  if s.m.native then
   local w,h=s.m.getSize()
   s.buttons={}; s.pixelButtons={}
@@ -1311,10 +1350,11 @@ while true do
      end
     elseif r=='TERMINAL 02' and bt.action=='HOME' then logged=false; loginEntry=''; loginDenied=false; loginUntil=0; s.page='HOME'; s.offset=0
     elseif r=='TERMINAL 02' and s.page=='SISTEMA' and (not logged or os.clock()<loginUntil) then
-    elseif r=='TERMINAL 02' and bt.action=='PASSKEY' then if (not db.failure or db.securityRecovered) and not db.intrusion and repairSignal==0 then entry=''; denied=false; s.page='LEGACY' end
+    elseif r=='TERMINAL 02' and bt.action=='PASSKEY' then if (not db.failure or db.securityRecovered) and not db.intrusion and repairSignal==0 then entry=''; denied=false; legacyPhase='RECORDING'; legacyStart=os.clock(); s.page='LEGACY' end
     elseif r=='TERMINAL 02' and bt.action:sub(1,3)=='PK_' then
      local k=bt.action:sub(4)
-     if k=='BACK' then access(false); s.page='HOME'
+     if k=='CONTINUE' and legacyPhase=='RECORDING' and os.clock()-legacyStart>=47 then legacyPhase='LOCKED'; entry=''; denied=false
+     elseif k=='BACK' then access(false); s.page='HOME'
      elseif unlocked and k=='REPORT1' then legacyReport=1; legacyOffset=0
      elseif unlocked and k=='REPORT2' then legacyReport=2; legacyOffset=0
      elseif unlocked and k=='REPORT3' then legacyReport=3; legacyOffset=0
