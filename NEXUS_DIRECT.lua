@@ -978,7 +978,8 @@ local function graphicalPage(s,r)
    end
   elseif p=='SISTEMA' then
    card(14,72,350,265); cyan('REDE INTERNA',26,85)
-   for i,role in ipairs(roles) do txt(role,26,120+(i-1)*45); T(screens[role] and 'ON' or 'OFF',285,120+(i-1)*45,15,screens[role] and 100 or 245,screens[role] and 224 or 75,100) end
+   for i,role in ipairs(roles) do txt(role,26,110+(i-1)*34); T(screens[role] and 'ON' or 'OFF',285,110+(i-1)*34,15,screens[role] and 100 or 245,screens[role] and 224 or 75,100) end
+   btn(26,255,326,38,'ARMAR BOOT REDSTONE','WAKE_ARM'); cyan('ENTRADA: '..tostring(db.wakeSide or 'FRONT'),26,307,15)
    for i,st in ipairs(states) do btn(380,72+(i-1)*36,400,32,st,'MODE'..i,not db.failure and db.mode==i) end
    if not db.intrusion then btn(380,258,400,36,'INICIAR FALHA','FAILURE'); btn(380,301,400,36,'RESTAURAR','RESTORE',true) end
   else
@@ -1371,6 +1372,8 @@ while true do
      elseif k=='DEL' then entry=entry:sub(1,-2); denied=false
      elseif k=='OK' then if entry==db.passkey then access(true); log('LEGACY: setor inferior autorizado.') else entry=''; denied=true end
      elseif k:match('^%d$') and #entry<11 then entry=entry..k; denied=false end
+    elseif bt.action=='WAKE_ARM' and r=='TERMINAL 02' and s.page=='SISTEMA' and logged then
+     local side=db.wakeSide or 'front'; if side~=db.legacyDoorSide then db.wakeSide=side; db.elevatorReleased=false; elevatorSync(); db.wakeArmed=true; wakeState='WAIT'; wakeLast=redstone.getInput(side); wakeResetPages(); save(DB,db) else notice='Entrada boot conflita com saida elevador.' end
     elseif bt.action=='FAILURE' and r=='TERMINAL 02' and s.page=='SISTEMA' and logged then db.securityRecovered=false; db.failure=true; db.paused=false; db.elapsed=0; db.stage=1; db.mode=4; log('ALERTA VERMELHO: falha reiniciada.')
     elseif bt.action=='RESTORE' and r=='TERMINAL 02' and s.page=='SISTEMA' and logged then db.failure=false; db.paused=false; db.elapsed=0; db.stage=1; db.mode=1; log('Crioestase restaurada.')
     elseif mode then if r=='TERMINAL 02' and s.page=='SISTEMA' and logged and profiles[mode] then db.failure=false; db.paused=false; db.mode=mode; log('Estado: '..states[mode]) end
