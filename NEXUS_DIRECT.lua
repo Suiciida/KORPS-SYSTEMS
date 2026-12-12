@@ -436,8 +436,11 @@ local function reportLines(i)
  local lines={}; for line in (t..'\n'):gmatch('(.-)\n') do if line=='' then lines[#lines+1]='' else while #line>42 do local cut=42; local p=line:sub(1,42):match('.*() '); if p and p>1 then cut=p end; lines[#lines+1]=line:sub(1,cut); line=line:sub(cut+1) end; lines[#lines+1]=line end end
  if t=='' then return {'RELATORIO NAO CADASTRADO'} end; return lines
 end
+local function elevatorSync()
+ if db.legacyDoorSide and db.legacyDoorSide~=db.wakeSide then redstone.setOutput(db.legacyDoorSide,db.elevatorReleased==true) end
+end
 local function access(on)
- if db.legacyDoorSide then redstone.setOutput(db.legacyDoorSide,false) end
+ elevatorSync()
  unlocked=on; entry=''; denied=false; recovery=0; legacyPhase=on and 'WELCOME' or 'LOCKED'; legacyStart=os.clock(); legacyReport=1; legacyOffset=0
 end
 access(false)
@@ -587,19 +590,18 @@ local function signalScreen(s)
   R(0,0,800,400,7,13,21); L(14,10,140)
   T('INTERCEPTACAO DE SINAL',180,15,20,110,205,225)
   if t<5 then
-   T('BUSCANDO TRANSMISSAO',35,100,23,110,205,225)
+   T('VALIDANDO RECUPERACAO',35,100,23,110,205,225)
    for i=0,55 do local h=8+math.abs(math.sin(i*1.7+t*8))*85; R(35+i*13,220-h/2,6,h,65,160,185) end
    R(35,310,730,8,30,50,65); R(35,310,730*math.min(1,t/5),8,100,205,225)
   else
-   T('SINAL INTERCEPTADO',35,85,23,100,224,172)
+   T('RECUPERACAO CONCLUIDA',35,85,23,100,224,172)
    T('ACESSO EXTERNO REVOGADO',35,120,20,100,224,172); T('NEXUS: DANOS BIOLOGICOS ATIVOS',35,150,15,245,85,95)
-   T('ORIGEM DO SINAL DESCONHECIDO',35,185,15,110,205,225)
-   T(coord and coord~='' and coord or 'COORDENADA NAO CADASTRADA',35,215,15,225,235,240)
-   T('IDENTIDADE DO INVASOR: DESCONHECIDA',35,270,15,110,205,225)
+   T('ELEVADOR DO ACESSO RESTRITO',35,185,20,100,224,172)
+   T('LIBERADO',35,225,28,100,224,172)
    if t>=9 then R(35,330,730,48,25,65,75); T('RETORNAR AO CENTRAL COMMAND',50,345,15,225,235,240); repairHit(s,35,330,730,48,'FIX_DONE') end
   end
  end) else
-  local w,h=base(s,'TERMINAL 02','SINAL INTERCEPTADO'); put(s,2,5,'ACESSO EXTERNO REVOGADO',C.lime); put(s,2,7,coord or 'COORDENADA NAO CADASTRADA',C.white); put(s,2,9,'NEXUS INSTAVEL / ORIGEM DESCONHECIDA',C.cyan); if t>=9 then button(s,2,h-4,w-2,'VOLTAR','FIX_DONE') end
+  local w,h=base(s,'TERMINAL 02','SINAL INTERCEPTADO'); put(s,2,5,'ACESSO EXTERNO REVOGADO',C.lime); put(s,2,7,'ELEVADOR DO ACESSO RESTRITO LIBERADO',C.lime); put(s,2,9,'NEXUS INSTAVEL / ORIGEM DESCONHECIDA',C.cyan); if t>=9 then button(s,2,h-4,w-2,'VOLTAR','FIX_DONE') end
  end
 end
 local function nexus(s,r)
@@ -770,7 +772,7 @@ local function legacy(s)
      text('ORIGEM DO SINAL',30,125,15)
      text(coord and coord~='' and coord or 'COORDENADA NAO CADASTRADA',30,155,20)
      if t>=12 then
-      if db.legacyDoorSide and db.legacyDoorSide~=db.wakeSide then redstone.setOutput(db.legacyDoorSide,true) end
+      elevatorSync()
       T('ELEVADOR DO ACESSO RESTRITO',30,235,18,100,224,172)
       T('LIBERADO',30,270,25,100,224,172)
      else text('VALIDANDO ACESSO RESTRITO...',30,235,15) end
@@ -816,7 +818,7 @@ local function legacy(s)
  else
   local f=fs.open('nexus_intercept_coord.txt','r'); local coord=f and f.readLine(); if f then f.close() end
   center(s,5,'ORIGEM DA TRANSMISSAO',C.cyan); center(s,7,coord or 'COORDENADA NAO CADASTRADA',C.white)
-  if t>=12 then if db.legacyDoorSide and db.legacyDoorSide~=db.wakeSide then redstone.setOutput(db.legacyDoorSide,true) end; center(s,10,'ELEVADOR DO ACESSO RESTRITO LIBERADO',C.lime) end
+  if t>=12 then elevatorSync(); center(s,10,'ELEVADOR DO ACESSO RESTRITO LIBERADO',C.lime) end
  end
  tile(3,h-2,w-4,2,'< SAIR / BLOQUEAR ACESSO','PK_BACK',C.lightGray,C.gray)
 
@@ -890,7 +892,7 @@ end
 local nexusArchives={[[T EMLZJ VOT V CAF RZJTIM QTDCA. J LU CWXIBNJUC GZWQWZAHFCQBT WWFRRLC UFZ IR ECQQVW RJ JMWAR KCSUCHTII, IR KZCSTW RJ WQPWRA JNMIG J LUO RRTVF IIRNTCZFI LS RZKSQZW S HIQGYRQG. FJ ZONQMG IZAHWZJIJD MBJIOWF, ROIF V AWSRQG GZWSQVBFNTWG UVTO WVLS XLJHJIZOSVI.]],[[F IMHNIIRF UI QWZWUJEQO UIWJTTWI IVAQTDXOXJW HJIUWHF M AJKIPTCQQT. R ASNMI DJILS AZAQTJQRFUM, CX TZWXKIWX VVHWRU SR DQQWFNFFKCFF, RA FFZHSX FAQNCIA J R ZSIV MANKM DZCACX ZZFJXCZFIMG. T TIZTI IQJCMFF F KCSJCAT UM FJJMFARA; O NEAHFSQZNUIRJ JM DWFXOLR XOWR W SHFAGNJBSRR. VOT RYIJTIA T ECQQVW: FJJBOGVTSHRU C KCCLT TZWTXMBNTW SR VBOURA.]],[[F LVWIRLS 002 PFZDX WWW HFVGYICWIR KCRF QBXKIZFTIC XVKISUIFNR XOWR MAJIOSSTQOX, KMGYVA S HFVHJEKOT. RVHJJ LO GRZFJZZO FKCOQ, RTW KFZOR KMGYRLCX FA DWFBCHFTCX UM PQZVRFXMA IR IFAFZS SVFIX. GZCHLZSR F IFVLQJT IIWE-002. F ZSLZAHWF NWSRT TTZ LWAZLWIF MBYIM RTZA HJIUWSRQG.]]}
 local function graphicalPage(s,r)
  if not s.m.native then return false end
- local p=s.page; local main=r=='TERMINAL 02'; local auth=main and p=='SISTEMA' and (not logged or os.clock()<loginUntil)
+ local p=s.page; if p=='REPLIKAS_INTERNAL_DISABLED' then p='REPLIKAS' end; local main=r=='TERMINAL 02'; local auth=main and p=='SISTEMA' and (not logged or os.clock()<loginUntil)
  if not auth and (p=='HOME' or p=='LEGACY' or p=='NEXUS') then return false end
  local w,h=s.m.getSize(); s.buttons={}; s.pixelButtons={}
  local function hit(x,y,bw,bh,a)
@@ -948,6 +950,8 @@ local function graphicalPage(s,r)
    for i,l in ipairs(layers) do local y=76+(i-1)*74; card(16,y,768,65); txt(l,30,y+8,20); T(db.failure and 'CALIBRACAO COMPROMETIDA' or 'OPERACIONAL',30,y+35,15,db.failure and 245 or 100,db.failure and 85 or 205,120); R(620,y+12,140,6,40,65,75); R(620,y+12,math.max(5,140*(db.failure and (1-db.elapsed/600) or 1)),6,90,190,210) end
    cyan('PROTOCOLOS ORIGINAIS / RAIZ-002',30,312)
   elseif p=='REPLIKAS' then
+   card(16,90,768,245); T('ACESSO RESTRITO',35,115,25,245,85,95); txt('REGISTROS DE CRIOGENIA PROTEGIDOS',35,170,18); cyan('CONSULTA INDISPONIVEL NESTE TERMINAL',35,220,15)
+  elseif p=='REPLIKAS_INTERNAL_DISABLED' then
    local records=remote.records or {}; local live=tick-lastReply<30
    local function fmt(v) if type(v)=='table' then local a={}; for _,z in ipairs(v) do a[#a+1]=tostring(z) end; return table.concat(a,', ') end; return tostring(v or '-') end
    local function short(v,n) return fmt(v):sub(1,n) end
@@ -1067,6 +1071,9 @@ local function terminal(s,r)
  end
  button(s,1,4,10,'< VOLTAR','HOME')
  if s.page=='REPLIKAS' then
+  center(s,6,'ACESSO RESTRITO',C.red); center(s,8,'REGISTROS DE CRIOGENIA PROTEGIDOS',C.cyan); return
+ end
+ if s.page=='REPLIKAS_INTERNAL_DISABLED' then
   local live=tick-lastReply<30
   put(s,2,6,live and 'LINK ONLINE' or 'OFFLINE / DADOS DESATUALIZADOS',live and C.lime or C.red)
   local records=remote.records or {}
@@ -1130,7 +1137,7 @@ local function wakePoll()
  if wakeState=='WAIT' and high and not wakeLast then wakeState='BOOT'; wakeStart=os.clock(); wakeResetPages() end
  wakeLast=high
  if wakeState=='BOOT' and os.clock()-wakeStart>=6 then
-  wakeState='ON'; db.wakeArmed=false; db.securityRecovered=false; db.intrusion=false; db.failure=true; db.mode=4; db.elapsed=0; db.stage=1; db.paused=false
+  wakeState='ON'; db.elevatorReleased=false; elevatorSync(); db.wakeArmed=false; db.securityRecovered=false; db.intrusion=false; db.failure=true; db.mode=4; db.elapsed=0; db.stage=1; db.paused=false
   wakeResetPages(); log('NEXUS: inicializacao / instabilidade detectada.'); save(DB,db)
  end
 end
@@ -1209,7 +1216,7 @@ local function panel()
  term.setBackgroundColor(C.black)
 end
 local function activate()
- if selected==1 then db.intrusion=false; db.failure=false; db.mode=1; db.elapsed=0; db.stage=1; db.paused=false; log('ADMIN: crioestase restaurada.')
+ if selected==1 then db.elevatorReleased=false; elevatorSync(); db.intrusion=false; db.failure=false; db.mode=1; db.elapsed=0; db.stage=1; db.paused=false; log('ADMIN: crioestase restaurada.')
  elseif selected==2 or selected==5 then db.securityRecovered=false; db.failure=true; db.mode=4; db.elapsed=0; db.stage=1; db.paused=false; log('ADMIN: falha criogenica iniciada.')
  elseif selected==3 then editing='duration'; buffer=''; notice='Informe a duracao em segundos.'
  elseif selected==4 then db.paused=not db.paused; log(db.paused and 'ADMIN: progressao suspensa.' or 'ADMIN: progressao retomada.')
@@ -1222,14 +1229,14 @@ local function activate()
  elseif selected==9 then access(false); if screens['TERMINAL 02'] then screens['TERMINAL 02'].page='HOME' end; log('ADMIN: setor inferior bloqueado.')
  elseif selected==16 then editing='loginpin'; buffer=''; notice='Defina PIN do sistema de 4 a 8 digitos.'
  elseif selected==15 then
-  local sides={'front','back','left','right','top','bottom'}; local idx=0; for i,v in ipairs(sides) do if db.legacyDoorSide==v then idx=i end end; if db.legacyDoorSide then redstone.setOutput(db.legacyDoorSide,false) end; db.legacyDoorSide=sides[idx+1]; if db.legacyDoorSide then redstone.setOutput(db.legacyDoorSide,unlocked) end; notice='Porta: '..tostring(db.legacyDoorSide or 'desativada')
+  local sides={'front','back','left','right','top','bottom'}; local idx=0; for i,v in ipairs(sides) do if db.legacyDoorSide==v then idx=i end end; if db.legacyDoorSide then redstone.setOutput(db.legacyDoorSide,false) end; db.legacyDoorSide=sides[idx+1]; if db.legacyDoorSide then elevatorSync() end; notice='Porta: '..tostring(db.legacyDoorSide or 'desativada')
  elseif selected==13 or selected==14 or selected==17 or selected==18 then
   local path=selected==18 and legacyFiles[3] or (selected<=14 and legacyFiles[selected-12] or 'nexus_intercept_coord.txt'); if not fs.exists(path) then local f=fs.open(path,'w'); if f then f.close() end end
   term.setBackgroundColor(C.black); term.setTextColor(C.white); term.clear(); term.setCursorPos(1,1); shell.run('edit',path); notice='Relatorio atualizado.'
  elseif selected==19 then
   local sides={'front','back','left','right','top','bottom'}; local idx=0; for i,v in ipairs(sides) do if db.wakeSide==v then idx=i end end; repeat idx=idx+1 until sides[idx]~=db.legacyDoorSide or idx>#sides; db.wakeSide=sides[idx]; wakeLast=false; notice='Entrada boot: '..tostring(db.wakeSide or 'desativada')
  elseif selected==20 then
-  if not db.wakeSide or db.wakeSide==db.legacyDoorSide then notice='Configure entrada boot independente.' else db.wakeArmed=true; wakeState='WAIT'; wakeLast=redstone.getInput(db.wakeSide); wakeResetPages(); notice='Armado: aguarda novo pulso.' end
+  if not db.wakeSide or db.wakeSide==db.legacyDoorSide then notice='Configure entrada boot independente.' else db.elevatorReleased=false; elevatorSync(); db.wakeArmed=true; wakeState='WAIT'; wakeLast=redstone.getInput(db.wakeSide); wakeResetPages(); notice='Armado: aguarda novo pulso.' end
  elseif selected==21 then db.wakeArmed=false; wakeState='ON'; wakeResetPages(); notice='Boot remoto cancelado.'
  elseif selected>=10 then
   if tick-lastReply>=30 then notice='REPLIKAS OFFLINE: comando nao enviado.' else
@@ -1329,7 +1336,7 @@ while true do
         if type(expected)=='table' and repairSequence<#expected then repairSequence=repairSequence+1
         else
          repairStep=repairStep+1; repairSequence=1; repairFeedback='VALIDADO'; repairUntil=os.clock()+1
-         if repairStep>#repairQuestions then repairStep=0; repairSignal=0; db.securityRecovered=true; db.intrusion=false; log('NX-001: acesso externo revogado / danos biologicos persistem.'); save(DB,db) end
+         if repairStep>#repairQuestions then repairStep=0; repairSignal=os.clock(); db.elevatorReleased=true; elevatorSync(); db.securityRecovered=true; db.intrusion=false; log('NX-001: acesso externo revogado / danos biologicos persistem.'); save(DB,db) end
         end
        else
         newRepair(); repairStep=1; repairSequence=1; repairFeedback='ERRO / NOVA SEQUENCIA / -30S'; repairUntil=os.clock()+3; s.dashboardSignature=nil
