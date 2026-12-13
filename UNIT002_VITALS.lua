@@ -87,39 +87,61 @@ local profiles={
  [67]={"LIV EMOTT","03",27,18.6,89,14},
  [68]={"LIEBE YVNES","02",36,18.1,87,16}
 }
-local id=os.getComputerID()
-local p=profiles[id]
-if not p then error("CC ID nao registrado: "..id) end
-local dual=id==68
 local BG=0x08140e
 local DIM=0x477a53
 local AMBER=0xd2b76b
-local s={}
-local function connect()
- local names=peripheral.getNames()
- table.sort(names,function(a,b) if a=="left" then return b~="left" elseif b=="left" then return false else return a<b end end)
- for _,n in ipairs(names) do
-  local g=peripheral.wrap(n)
-  if g and g.filledRectangle and g.sync and g.setSize and g.getSize then
-   for _,res in ipairs({256,192,128,64}) do
-    local ok,w,h=pcall(function()
-     g.clearVRAM();g.refreshSize();g.setSize(res);g.sync();sleep(.3)
-     return g.getSize()
-    end)
-    if ok and type(w)=="number" and type(h)=="number" and w>=64 and h>=64 then
-     s={g=g,w=w,h=h};return true
-    end
-   end
-  end
+local cfgPath="unit002_vitals.cfg"
+local cfg={}
+if fs.exists(cfgPath) then local f=fs.open(cfgPath,"r");cfg=textutils.unserialize(f.readAll()) or {};f.close() end
+local function save()
+ local f=assert(fs.open(cfgPath,"w"));f.write(textutils.serialize(cfg));f.close()
+end
+local function connect(id)
+ local v=cfg[id]
+ if not v then
+  print("monitor_"..id.." / "..profiles[id][1])
+  local m=peripheral.wrap("monitor_"..id)
+  local x,y,z
+  if m and m.getPosition then x,y,z=m.getPosition() end
+  if not x then print("Digite X Y Z do mini monitor:");local line=read();x,y,z=line:match("^%s*(-?%d+)%s+(-?%d+)%s+(-?%d+)%s*$");x,y,z=tonumber(x),tonumber(y),tonumber(z) end
+  assert(x and y and z,"Coordenadas invalidas")
+  local b=commands.getBlockInfo(x,y,z)
+  local facing=b.state and b.state.facing
+  assert(facing=="north" or facing=="south" or facing=="east" or facing=="west","Monitor sem face horizontal")
+  if facing=="east" then facing="west" elseif facing=="west" then facing="east" end
+  v={x=x,y=y,z=z,facing=facing,side=id%2==1 and "left" or "right"}
+  cfg[id]=v;save()
  end
- return false
+ local g=assert(peripheral.wrap(v.side),"GPU ausente "..v.side)
+ local did,info
+ for _,j in ipairs(g.listDisplays()) do
+  local i=g.getDisplayInfo(j)
+  if i.x==v.x and i.y==v.y and i.z==v.z and i.facing==v.facing and i.width==1 and i.height==1 then did,info=j,i;break end
+ end
+ if not did then
+  for _,mult in ipairs({4,3,2,1}) do
+   local ok,j=pcall(g.createDisplayWithResolution,v.x,v.y,v.z,v.facing,1,1,mult)
+   if ok and type(j)=="number" then did=j;break end
+  end
+  if not did then did=g.createDisplayAt(v.x,v.y,v.z,v.facing,1,1) end
+  info=g.getDisplayInfo(did)
+ end
+ local adapter={}
+ adapter.filledRectangle=function(x,y,w,h,col)
+  g.fillRect(did,x-1,y-1,w,h,math.floor(col/65536)%256,math.floor(col/256)%256,col%256)
+ end
+ adapter.sync=function() g.updateDisplay(did) end
+ return {g=adapter,w=info.pixelWidth,h=info.pixelHeight,id=id}
 end
 local function wave(t,bpm)
  local f=(t*bpm/60)%1
  local function peak(at,width,amp) return amp*math.exp(-((f-at)/width)^2) end
  return peak(.15,.035,.12)-peak(.32,.018,.18)+peak(.36,.018,.85)-peak(.40,.022,.36)+peak(.65,.08,.22)
 end
-local function draw()
+local function draw(s)
+ local id=s.id
+ local p=profiles[id]
+ local dual=id==68
  local w,h=s.w,s.h
  local scale=math.min(w,h)/256
  local function R(x,y,a,b,col) rect(s,x*w/256,y*h/256,math.max(1,a*w/256),math.max(1,b*h/256),col) end
@@ -174,12 +196,19 @@ local function draw()
  T("CC-"..id,205,245,1,DIM)
  s.g.sync()
 end
+local screens={}
+local ids={65,66,67,68}
+for _,id in ipairs(ids) do
+ local ok,v=pcall(connect,id)
+ if ok then screens[id]=v;print("ONLINE monitor_"..id.." "..v.w.."x"..v.h)
+ else print("ERRO monitor_"..id..": "..tostring(v)) end
+end
 while true do
- if not s.g then
-  local ok,connected=pcall(connect)
-  if not ok or not connected then print("Aguardando DirectGPU");sleep(3) end
- else
-  local ok,err=pcall(draw)
-  if not ok then print(err);s={};sleep(2) else sleep(.25) end
+ for _,id in ipairs(ids) do
+  if screens[id] then
+   local ok,err=pcall(draw,screens[id])
+   if not ok then print("monitor_"..id..": "..tostring(err));screens[id]=nil end
+  end
  end
+ sleep(.25)
 end
