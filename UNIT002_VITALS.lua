@@ -142,6 +142,7 @@ local function draw(s)
  local id=s.id
  local p=profiles[id]
  local dual=id==68
+ local robot=id==66
  local w,h=s.w,s.h
  local scale=math.min(w,h)/256
  local function R(x,y,a,b,col) rect(s,x*w/256,y*h/256,math.max(1,a*w/256),math.max(1,b*h/256),col) end
@@ -162,7 +163,7 @@ local function draw(s)
  local neural=p[6]+(awake and 35 or 0)
  R(0,0,256,256,BG)
  if w<128 or h<128 then
-  local lines={p[2].." CC"..id,dual and "LIEBE" or (id==65 and "NERINE" or id==66 and "LILLAC" or "LIV EMOTT"),"BPM "..bpm,dual and "H2 "..bpm2 or string.format("T %.1f",temp),"O2 "..spo,awake and "RECUP." or "CRIO"}
+  local lines=robot and {"POD-04","LILLAC","CORE 24HZ","TEMP 17.8","PWR 86%","HIBERNACAO"} or {p[2].." CC"..id,dual and "LIEBE" or (id==65 and "NERINE" or id==66 and "LILLAC" or "LIV EMOTT"),"BPM "..bpm,dual and "H2 "..bpm2 or string.format("T %.1f",temp),"O2 "..spo,awake and "RECUP." or "CRIO"}
   for i,v in ipairs(lines) do txt(s,v:sub(1,math.floor(w/6)),1,(i-1)*9,1,GREEN) end
   s.g.sync();return
  end
@@ -172,14 +173,14 @@ local function draw(s)
  R(8,52,240,1,DIM)
  local function graph(y,gh,rate,label,phase)
   T(label,8,y,1,GREEN)
-  T(rate.." BPM",174,y,1)
+  T(rate..(robot and " HZ" or " BPM"),174,y,1)
   local top=y+13
   R(8,top,240,gh,0x0d2115)
   for x=8,248,20 do R(x,top,1,gh,0x173523) end
   for j=0,gh,10 do R(8,top+j,240,1,0x173523) end
   local last
   for x=9,246,2 do
-   local v=top+gh*.65-wave(now-(246-x)/42+phase,rate)*gh*.58
+   local v=top+gh*.65-(robot and (.32*math.sin((now-(246-x)/42)*rate*.4)+.12*math.sin((now-(246-x)/42)*rate*.9)) or wave(now-(246-x)/42+phase,rate))*gh*.58
    if last then R(x-2,math.min(last,v),2,math.max(1,math.abs(v-last)),GREEN) end
    last=v
   end
@@ -187,14 +188,15 @@ local function draw(s)
  if dual then
   graph(60,35,bpm,"CORACAO PRIMARIO",0)
   graph(114,35,bpm2,"CORACAO SECUNDARIO",.43)
+ elseif robot then graph(60,89,24+(awake and 24 or 0),"OSCILACAO DO NUCLEO",0)
  else graph(60,89,bpm,"ELETROCARDIOGRAMA",0) end
  R(8,169,240,1,DIM)
  T(string.format("TEMP %.1f C",temp),8,177,1)
- T("SPO2 "..spo.."%",145,177,1)
- T("ATIV. NEURAL "..neural.."%",8,193,1)
- T(dual and "IMPLANTES / ONLINE" or "FLUIDO / CG-03",8,208,1)
+ T((robot and "ENERGIA " or "SPO2 ")..spo.."%",145,177,1)
+ T((robot and "PROCESSADOR " or "ATIV. NEURAL ")..neural.."%",8,193,1)
+ T(robot and "CIRCUITOS / ESTAVEIS" or dual and "IMPLANTES / ONLINE" or "FLUIDO / CG-03",8,208,1)
  R(8,224,240,1,DIM)
- T(awake and "RECUPERACAO ATIVA" or "PRESERVACAO ATIVA",8,233,1,AMBER)
+ T(robot and (awake and "REATIVACAO ATIVA" or "HIBERNACAO ATIVA") or (awake and "RECUPERACAO ATIVA" or "PRESERVACAO ATIVA"),8,233,1,AMBER)
  T("CC-"..id,205,233,1,DIM)
  s.g.sync()
 end
