@@ -73,14 +73,32 @@ local G=(function()
  end
  local function getId(n)
   local c=cfg[n]; if not c then gpuLog(n,'bind','Sem coordenadas'); return end
-  local gpu=peripheral.wrap(c.side); if not gpu or not peripheral.hasType(c.side,'directgpu') then gpuLog(n,'bind','GPU indisponivel: '..tostring(c.side)); return end
+  local gpu=peripheral.wrap(c.side)
+  if not gpu or not peripheral.hasType(c.side,'directgpu') then
+   local best,load
+   for _,side in ipairs(gpuNames()) do
+    local g=peripheral.wrap(side); local ok,ids=pcall(g.listDisplays)
+    if ok then
+     for _,id in ipairs(ids) do local good,i=pcall(g.getDisplayInfo,id); if good and i and gpuMatches(i,c) then c.side=side; save(); return id,i,g end end
+     if not load or #ids<load then best,load=side,#ids end
+    end
+   end
+   if not best then gpuLog(n,'bind','Nenhuma DirectGPU disponivel'); return end
+   gpu=peripheral.wrap(best)
+   local x,y,z,f,w,h=gpuCoords(c)
+   local ok,id=pcall(gpu.createDisplayWithResolution,x,y,z,f,w,h,2)
+   if not ok or type(id)~='number' then ok,id=pcall(gpu.createDisplayAt,x,y,z,f,w,h) end
+   if not ok or type(id)~='number' then gpuLog(n,'bind','Falha na migracao: '..tostring(id)); return end
+   local i=gpu.getDisplayInfo(id); if not i or not gpuMatches(i,c) then return end
+   c.side=best; save(); return id,i,gpu
+  end
   for _,id in ipairs(gpu.listDisplays()) do local i=gpu.getDisplayInfo(id); if i and gpuMatches(i,c) then return id,i,gpu end end
   local id; if n=='back' then local x,y,z,f,w,h=gpuCoords(c); local ok,v=pcall(gpu.createDisplayWithResolution,x,y,z,f,w,h,2); if ok then id=v end end; if type(id)~='number' then id=gpu.createDisplayAt(gpuCoords(c)) end; assert(type(id)=='number','Display indisponivel'); return id,gpu.getDisplayInfo(id),gpu
  end
  local function bind(n,c)
   for other,v in pairs(cfg) do assert(other==n or v[1]~=c[1] or v[2]~=c[2] or v[3]~=c[3] or v[4]~=c[4],'Posicao ja vinculada') end
   local old=cfg[n]; cfg[n]=c; local ok,id,info,gpu=pcall(getId,n); if not ok or not id then cfg[n]=old; error(tostring(id or 'GPU indisponivel')) end
-  if old and (old.side~=c.side or old[1]~=c[1] or old[2]~=c[2] or old[3]~=c[3] or old[4]~=c[4]) then local p=peripheral.wrap(old.side); if p then for _,j in ipairs(p.listDisplays()) do local i=p.getDisplayInfo(j); if gpuMatches(i,old) then p.removeDisplay(j) end end end end
+  if old and (old.side~=c.side or old[1]~=c[1] or old[2]~=c[2] or old[3]~=c[3] or old[4]~=c[4]) then local p=peripheral.wrap(old.side); if p and peripheral.hasType(old.side,'directgpu') then for _,j in ipairs(p.listDisplays()) do local i=p.getDisplayInfo(j); if gpuMatches(i,old) then p.removeDisplay(j) end end end end
   save(); active[n]=nil; return id
  end
  local function setup(a)
@@ -220,7 +238,7 @@ local G=(function()
    return ok
   end
   q.flush=function() if native then return end; local changed={}; for j,row in ipairs(rows) do local key=table.concat(row); if prev[j]~=key then changed[#changed+1]=j; m.setCursorPos(1,j); m.blit(table.unpack(row)); prev[j]=key end end; if id and not native and #changed>0 then local ok,e=pcall(renderGPU,changed); if not ok then gpuLog(n,'fallback',e); prev={} end end end
-  active[n]=q; return q
+  q.hasDisplay=id~=nil; active[n]=q; return q
  end
  return {wrap=wrap,clearMain=clearMain,setup=setup,bind=bind,sideFor=sideFor,names=gpuNames,cfg=cfg,save=save,flush=function(n) if active[n] then active[n].flush() end end,forget=function(n) active[n]=nil end}
 end)()
@@ -1460,7 +1478,7 @@ local function drawMinis(live)
  for k=1,math.min(1+(#occupied==0 and 2 or 0),#empty) do miniCursor=miniCursor%#empty+1; batch[#batch+1]=empty[miniCursor] end
  for _,n in ipairs(batch) do
   local ok,err=pcall(function()
-   local a=miniGPU[n]; if not a then a=G.wrap(n); miniGPU[n]=a; a.setPaletteColor(C.black,0x080e14); a.setPaletteColor(C.cyan,0xb9e6f4); a.setPaletteColor(C.gray,0x263745) end; if a.getTextScale()~=0.5 then a.setTextScale(0.5) end
+   local a=miniGPU[n]; if a and not a.hasDisplay then a=nil end; if not a then a=G.wrap(n); miniGPU[n]=a; a.setPaletteColor(C.black,0x080e14); a.setPaletteColor(C.cyan,0xb9e6f4); a.setPaletteColor(C.gray,0x263745) end; if a.getTextScale()~=0.5 then a.setTextScale(0.5) end
    local w,h=a.getSize(); local cap=tonumber(links[n]); local key=cap and tostring(cap) or ''; local r=byCapsule[key]; local fg=C.cyan
    if r then fg=r.state=='CRITICA' and C.red or r.state=='INSTAVEL' and C.orange or C.cyan end
    if setupAck[n] and setupAck[n]>os.epoch('utc') then
