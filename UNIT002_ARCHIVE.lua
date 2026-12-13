@@ -42,7 +42,7 @@ local sets={
  {"LIEBE","ESTUDOS DE COMPATIBILIDADE","Participacao nos estudos de compatibilidade e avaliacao das condicoes de preservacao."},
  {"LIV EMOTT","POD-03 / REGISTRO 03","Especialidade: pesquisa cientifica. Funcao adicional: tenente de combatente.","Participacao experimental. Localizacao nao encontrada. Registro incompleto."},
  {"LIV EMOTT","PRESERVACAO E CONTENCAO","Participacao nos testes de preservacao e acompanhamento dos protocolos de contencao."}}},
- {names={"cc_gpu_05","cce_gpu_5","cce_gpu_05","cc_gpu_5"},label="05",pages={
+ {names={"cc_gpu_06","cce_gpu_6","cce_gpu_06","cc_gpu_6"},label="06",pages={
  {"NERINE VIOLETA","POD-01 / REGISTRO 01","Especialidade: medicina e engenharia. Funcao: pesquisa e acompanhamento.","Participacao experimental. Localizacao nao encontrada. Registro incompleto."},
  {"NERINE VIOLETA","INTEGRIDADE BIOLOGICA","Responsavel pelos estudos de integridade biologica e sistemas de suporte das unidades de preservacao."},
  {"LILLAC","POD-04 / REGISTRO 04","Participacao confirmada. Unidade de preservacao: 04.","Registro original removido do banco de dados convencional. Localizacao censurada."},
