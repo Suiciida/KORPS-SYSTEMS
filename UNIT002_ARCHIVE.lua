@@ -57,7 +57,12 @@ local function connect(s)
   if peripheral.isPresent(n) then
    local g=peripheral.wrap(n)
    if g and g.filledRectangle and g.sync then
-    g.setSize(64);g.sync();g.refreshSize()
+    g.clearVRAM(); g.refreshSize(); g.setSize(64); g.sync()
+    sleep(0.5)
+    local rw,rh=g.getSize()
+    if not rw or not rh or rw<1 or rh<1 then
+     g.refreshSize(); g.setSize(64); g.sync(); sleep(0.5)
+    end
     local w,h=g.getSize()
     if w and h and w>0 and h>0 then s.g,s.w,s.h,s.name=g,w,h,n;return true end
    end
