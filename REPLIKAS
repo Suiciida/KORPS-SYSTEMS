@@ -133,7 +133,7 @@ local G=(function()
     pcall(cce.refreshSize)
     pw,ph=cce.getSize()
     if type(pw)=='number' and type(ph)=='number' and pw>0 and ph>0 then break end
-    pcall(cce.setSize,64); pcall(cce.sync); pcall(cce.refreshSize)
+    pcall(cce.setSize,64); pcall(cce.refreshSize); pcall(cce.sync)
     pw,ph=cce.getSize()
     if type(pw)=='number' and type(ph)=='number' and pw>0 and ph>0 then break end
     sleep(.15)
