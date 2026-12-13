@@ -1,0 +1,97 @@
+local mask={
+{28,35},
+{9,19,22,36,42,50},
+{8,19,21,37,42,51},
+{7,19,20,38,42,52},
+{6,19,20,39,42,53},
+{5,19,21,40,42,54},
+{4,15,22,40,42,55},
+{4,14,23,40,43,55},
+{3,13,24,39,48,55},
+{2,12,49,55},
+{1,11,16,39,49,55},
+{0,10,16,40,49,55},
+{0,9,16,41,49,55},
+{0,9,16,42,49,55},
+{0,10,16,27,32,43,49,55},
+{0,11,16,27,33,44,49,55},
+{1,12,17,27,34,45,48,55},
+{2,13,18,27,35,46,47,55},
+{3,14,19,27,36,46,47,55},
+{4,15,20,27,37,46,47,55},
+{4,16,20,28,38,46,47,55},
+{4,17,20,28,47,55},
+{5,18,20,28,46,55},
+{6,19,20,30,45,55},
+{7,19,20,31,44,55},
+{8,19,20,32,43,54},
+{9,19,20,33,42,53},
+{10,19,20,34,42,52},
+{11,19,20,35,42,51},
+{11,19,20,36,42,50},
+{12,18,20,37,42,49},
+{27,37},
+{28,37},
+{28,37},
+{28,37},
+{27,37},
+{26,37},
+{26,37},
+{26,37},
+{27,37}
+}
+local args={...}
+local gpu=peripheral.find("directgpu")
+assert(gpu,"DirectGPU ausente")
+local ids=gpu.listDisplays()
+local id=tonumber(args[1])
+if args[1]=="bind" then
+ local x,y,z=tonumber(args[2]),tonumber(args[3]),tonumber(args[4])
+ assert(x and y and z and args[5],"startup bind X Y Z north/south/east/west")
+ id=gpu.createDisplayAt(x,y,z,args[5],6,4)
+elseif not id and fs.exists("korps_room_display.cfg") then
+ local f=fs.open("korps_room_display.cfg","r"); id=tonumber(f.readLine()); f.close()
+elseif not id and #ids==1 then id=ids[1] end
+assert(id,"Use startup bind X Y Z face ou startup ID")
+local info=assert(gpu.getDisplayInfo(id),"Display indisponivel")
+local f=fs.open("korps_room_display.cfg","w"); f.writeLine(tostring(id)); f.close()
+local w,h=info.pixelWidth,info.pixelHeight
+assert(w>0 and h>0,"Resolucao invalida")
+local function rect(x,y,ww,hh,r,g,b)
+ local x2,y2=math.min(w,math.floor(x+ww+.5)),math.min(h,math.floor(y+hh+.5))
+ x,y=math.max(0,math.floor(x+.5)),math.max(0,math.floor(y+.5))
+ if x2>x and y2>y then gpu.fillRect(id,x,y,x2-x,y2-y,r,g,b) end
+end
+local scale=math.min(w*.70/55,h*.76/40)
+local cx,cy=w/2,h/2
+local t0=os.clock()
+while true do
+ local t=(os.clock()-t0)*math.pi/6
+ local c,s=math.cos(t),math.sin(t)
+ local depth=4*scale*s
+ gpu.clear(id,5,10,16)
+ rect(w*.08,h*.09,w*.84,1,21,38,49)
+ rect(w*.08,h*.91,w*.84,1,21,38,49)
+ for y,row in ipairs(mask) do
+  local yy=cy+(y-21)*scale
+  for k=1,#row,2 do
+   local a=cx+(row[k]-27.5)*scale*c
+   local b=cx+(row[k+1]-27.5)*scale*c
+   local l,r=math.min(a,b),math.max(a,b)
+   local shade=math.floor(65+70*math.abs(s))
+   rect(l-math.abs(depth)/2,yy,r-l+math.abs(depth),scale,shade,shade+12,shade+22)
+  end
+ end
+ local front=math.abs(depth)/2
+ for y,row in ipairs(mask) do
+  local yy=cy+(y-21)*scale
+  local shade=math.floor(185+55*math.abs(c)+12*math.sin(y/40*math.pi))
+  for k=1,#row,2 do
+   local a=cx+(row[k]-27.5)*scale*c-front
+   local b=cx+(row[k+1]-27.5)*scale*c-front
+   rect(math.min(a,b),yy,math.abs(b-a),scale,shade,math.min(255,shade+5),math.min(255,shade+10))
+  end
+ end
+ gpu.updateDisplay(id)
+ sleep(.05)
+end
