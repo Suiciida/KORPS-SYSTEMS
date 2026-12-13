@@ -131,7 +131,7 @@ local function connect(id)
   g.fillRect(did,x-1,y-1,w,h,math.floor(col/65536)%256,math.floor(col/256)%256,col%256)
  end
  adapter.sync=function() g.updateDisplay(did) end
- return {g=adapter,w=info.pixelWidth,h=info.pixelHeight,id=id}
+ return {g=adapter,w=info.pixelWidth,h=info.pixelHeight,id=id,native=g,display=did}
 end
 local function wave(t,bpm)
  local f=(t*bpm/60)%1
@@ -146,10 +146,12 @@ local function draw(s)
  local scale=math.min(w,h)/256
  local function R(x,y,a,b,col) rect(s,x*w/256,y*h/256,math.max(1,a*w/256),math.max(1,b*h/256),col) end
  local function T(t,x,y,z,col)
-  local size=math.max(1,math.floor(z*scale))
   local xx=math.floor(x*w/256)
-  if xx+#t*6*size>w then size=math.max(1,math.floor((w-xx)/(6*#t))) end
-  txt(s,t,xx,math.floor(y*h/256),size,col or GREEN)
+  local yy=math.floor(y*h/256)
+  local size=math.max(8,math.floor((z==2 and 18 or 11)*scale))
+  size=math.min(size,math.max(8,math.floor((w-xx-3)/(#t*.72))))
+  local color=col or GREEN
+  s.native.drawText(s.display,t,xx,yy,math.floor(color/65536)%256,math.floor(color/256)%256,color%256,"DejaVu Sans",size,z==2 and "bold" or "plain")
  end
  local now=os.clock()
  local awake=redstone.getInput("back")
@@ -165,11 +167,11 @@ local function draw(s)
   s.g.sync();return
  end
  logo(s,math.floor(8*w/256),math.floor(6*h/256),math.floor(72*w/256))
- T("UNIT 002 / POD-"..p[2],92,9,1,DIM)
- T(p[1],8,32,2)
+ T("UNIT 002 / POD-"..p[2],92,8,1,GREEN)
+ T(p[1],8,29,2)
  R(8,52,240,1,DIM)
  local function graph(y,gh,rate,label,phase)
-  T(label,8,y,1,DIM)
+  T(label,8,y,1,GREEN)
   T(rate.." BPM",174,y,1)
   local top=y+13
   R(8,top,240,gh,0x0d2115)
