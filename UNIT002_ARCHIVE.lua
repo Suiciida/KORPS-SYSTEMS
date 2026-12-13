@@ -48,8 +48,8 @@ local sets={
  {"LILLAC","POD-04 / REGISTRO 04","Participacao confirmada. Unidade de preservacao: 04.","Registro original removido do banco de dados convencional. Localizacao censurada."},
  {"LILLAC","ARQUIVO PARCIAL","Especialidade e funcao cientifica: dados indisponiveis.","Registro original sob responsabilidade da UNIT 002."}}}
 }
-local BG=0x080d08
-local GREEN=0xb8dc89
+local BG=0x101b10
+local GREEN=0xc8ef9e
 local DIM=0x69864d
 local AMBER=0xd2b76b
 local function connect(s)
@@ -120,7 +120,7 @@ local function logo(s,x,y,w)
 end
 local function paint(s,mode)
  local w,h=s.w,s.h
- local z=math.max(1,math.floor(math.min(w/300,h/220)))
+ local z=math.max(1,math.floor(math.min(w/190,h/128)))
  local m=8*z
  rect(s,0,0,w,h,BG)
  if mode=="off" then s.g.sync();return end
@@ -128,8 +128,8 @@ local function paint(s,mode)
  local lw=math.floor(w*.32)
  logo(s,m,m,lw)
  txt(s,"UNIT 002 / "..s.label,math.floor(w*.55),m,z,c)
- txt(s,"CENTRAL ARCHIVE",math.floor(w*.55),m+10*z,z,DIM)
- local top=math.max(math.floor(lw*61/240)+m+8*z,34*z)
+ txt(s,"ARCHIVE",math.floor(w*.55),m+10*z,z,DIM)
+ local top=math.max(math.floor(lw*61/240)+m+8*z,24*z)
  rect(s,m,top,w-2*m,1,DIM)
  if mode=="boot" then
   txt(s,"RECUPERANDO ARQUIVOS...",m,top+15*z,z,c)
@@ -139,9 +139,12 @@ local function paint(s,mode)
   local titlez=math.max(1,math.min(z*2,math.floor((w-2*m)/(#p[1]*6))))
   txt(s,p[1],m,top+8*z,titlez,c)
   local y=top+12*z+titlez*9
-  txt(s,p[2],m,y,z,AMBER)
+  txt(s,p[2],m,y,math.max(1,math.min(z,math.floor((w-2*m)/(6*#p[2])))),AMBER)
   y=y+19*z
-  local bodyz=math.max(1,math.min(z*2,math.floor((w-2*m)/150)))
+  local bodyz=math.max(1,math.min(2,math.floor((w-2*m)/150)))
+  local available=h-19*z-y
+  local function needed(k) local count=0;for i=3,#p do count=count+#wrap(p[i],math.floor((w-2*m)/(6*k)))*10*k+8*z end;return count end
+  while bodyz>1 and needed(bodyz)>available do bodyz=bodyz-1 end
   local n=math.floor((w-2*m)/(6*bodyz))
   for i=3,#p do
    for _,line in ipairs(wrap(p[i],n)) do
@@ -154,8 +157,8 @@ local function paint(s,mode)
   txt(s,string.format("%02d/%02d  //  ARQUIVO HISTORICO",s.index,#s.pages),m,fy+5*z,z,DIM)
  end
  -- restrained CRT scan lines and fixed dead pixels
- for y=0,h-1,4*z do if y< m or y>h-4*z then rect(s,0,y,w,1,0x101810) end end
- for _,p in ipairs(s.dead) do rect(s,math.floor(p[1]*w),math.floor(p[2]*h),1,1,0x000000) end
+ -- No destructive scanline overlay.
+ for _,p in ipairs(s.dead) do rect(s,math.floor(p[1]*w),math.floor(p[2]*m),1,1,0x000000) end
  if mode=="glitch" then
   for i=1,7 do rect(s,math.random(0,w-1),math.random(0,h-1),math.random(8,math.max(8,math.floor(w/3))),math.random(1,3),DIM) end
  end
