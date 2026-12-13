@@ -49,9 +49,9 @@ local sets={
  {"LILLAC","ARQUIVO PARCIAL","Especialidade e funcao cientifica: dados indisponiveis.","Registro original sob responsabilidade da UNIT 002."}}}
 }
 local BG=0x080d08
-local GREEN=0x91b66b
-local DIM=0x405a32
-local AMBER=0xb69a50
+local GREEN=0xb8dc89
+local DIM=0x69864d
+local AMBER=0xd2b76b
 local function connect(s)
  for _,n in ipairs(s.names) do
   if peripheral.isPresent(n) then
@@ -138,22 +138,23 @@ local function paint(s,mode)
   local p=s.pages[s.index]
   local titlez=math.max(1,math.min(z*2,math.floor((w-2*m)/(#p[1]*6))))
   txt(s,p[1],m,top+8*z,titlez,c)
-  local y=top+8*z+titlez*9
+  local y=top+12*z+titlez*9
   txt(s,p[2],m,y,z,AMBER)
-  y=y+15*z
-  local n=math.floor((w-2*m)/(6*z))
+  y=y+19*z
+  local bodyz=math.max(1,math.min(z*2,math.floor((w-2*m)/150)))
+  local n=math.floor((w-2*m)/(6*bodyz))
   for i=3,#p do
    for _,line in ipairs(wrap(p[i],n)) do
-    txt(s,line,m,y,z,c);y=y+10*z
+    txt(s,line,m,y,bodyz,c);y=y+10*bodyz
    end
-   y=y+5*z
+   y=y+8*z
   end
   local fy=h-19*z
   rect(s,m,fy,w-2*m,1,DIM)
   txt(s,string.format("%02d/%02d  //  ARQUIVO HISTORICO",s.index,#s.pages),m,fy+5*z,z,DIM)
  end
  -- restrained CRT scan lines and fixed dead pixels
- for y=0,h-1,4*z do rect(s,0,y,w,1,0x101810) end
+ for y=0,h-1,4*z do if y< m or y>h-4*z then rect(s,0,y,w,1,0x101810) end end
  for _,p in ipairs(s.dead) do rect(s,math.floor(p[1]*w),math.floor(p[2]*h),1,1,0x000000) end
  if mode=="glitch" then
   for i=1,7 do rect(s,math.random(0,w-1),math.random(0,h-1),math.random(8,math.max(8,math.floor(w/3))),math.random(1,3),DIM) end
