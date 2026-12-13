@@ -463,7 +463,7 @@ local function draw()
  if page=='overview' then
  local by={}; for i,r in ipairs(live) do by[tonumber(r.capsule)]={r=r,i=i} end
  local count=capsuleCount(); for _,r in ipairs(live) do count=math.max(count,tonumber(r.capsule) or 0) end
- local cols=8; local rows=3; local cw=math.floor((W-2)/cols); local ch=math.floor((H-12)/rows); local cap=cols*rows
+ local cols=4; local rows=3; local cw=math.floor((W-2)/cols); local ch=math.floor((H-12)/rows); local cap=cols*rows
  offset=math.max(0,math.min(offset,math.floor((count-1)/cap)*cap))
  put(2,6,'CAPSULAS: '..count..' / REGISTROS: '..#db,C.white)
  for j=1,cap do local n=offset+j; if n<=count then
@@ -503,40 +503,39 @@ local function draw()
   local sx,sy=pw/820,ph/243; local function R(x,y,w,h,r,g,b) rect(x*sx,y*sy,w*sx,h*sy,r,g,b) end
   local function T(t,x,y,z,r,g,b,bold,w,h) txt(t,x*sx,y*sy,z*sy,r,g,b,bold,w and w*sx,h and h*sy) end
   local function label(t,x,y,z) T(t,x,y,z,155,184,198) end
-  local count=capsuleCount(); offset=math.max(0,math.min(offset,math.floor((count-1)/24)*24)); local by={}; local occupied=0; for _,r in ipairs(live) do local n=tonumber(r.capsule); if n and n>=1 and n<=count then if not by[n] then occupied=occupied+1 end; by[n]=r end end
-  R(0,0,820,38,12,24,36); R(0,0,820,2,100,185,220); mark(10*sx,5*sy,165*sx)
-  T('REPLIKAS / CRIOGENIA',185,4,14,235,244,249,true,260,16)
-  T('TERMINAL 066',185,21,10,155,184,198,false,260,13)
-  T(count..' UNIDADES',455,5,12,210,230,240,true,145,14)
-  T(string.format('%02d OCUPADAS',occupied),455,21,10,105,220,195,true,145,13)
-  T(string.format('%02d VAZIAS',count-occupied),610,21,10,155,184,198,false,195,13)
-  local pulse=math.floor(145+65*(1+math.sin(frame*.35))/2)
-  R(610,8,5,5,80,pulse,150); T(intrusion and 'ALERTA' or 'ONLINE',622,4,12,intrusion and 255 or 100,intrusion and 80 or 220,170,true)
-  R(0,37,820,1,45,70,83); R((frame*12)%780,37,40,1,100,220,195)
-  local cw,ch=math.floor((W-2)/8),math.floor((H-12)/3)
-  for j=1,24 do local n=offset+j; if n<=count then
-   local x=(1+(j-1)%8*cw)*820/W; local y=(7+math.floor((j-1)/8)*ch)*243/H; local ww=cw*820/W-4; local hh=ch*243/H-3; local r=by[n]
-   local rr,gg,bb=65,85,99; if r then rr,gg,bb=80,205,185; if r.state=='CRITICA' then rr,gg,bb=240,75,75 elseif r.state=='INSTAVEL' then rr,gg,bb=235,165,65 end end
-   local cat=r and categories[r.category]; if cat then rr,gg,bb=table.unpack(cat.rgb) end
-   if r then local idx; for i,v in ipairs(live) do if tonumber(v.capsule)==n then idx=i; break end end; if idx then gh(x,y,ww,hh,function() selected=idx; page='detail' end) end end
-   R(x,y,ww,hh,13,25,35); R(x+3,y+2,ww-5,14,22,39,51); R(x+3,y+16,ww-6,1,40,58,70); R(x,y,2,hh,rr,gg,bb)
-   if r and r.state=='CRITICA' then R(x,y,ww,2,255,45,45) elseif r and r.state=='INSTAVEL' then R(x,y,ww,2,245,160,50) end
-   T(string.format('%02d',n),x+6,y+3,15,225,240,245,true)
-   if cat then emblem(r.category,(x+ww-17)*sx,(y+3)*sy,12*sx,12*sy) else R(x+ww-9,y+5,3,3,rr,gg,bb) end
-   T(r and tostring(r.name) or 'LIVRE',x+6,y+18,12,220,235,245,true,ww-12,12)
+  local count=capsuleCount(); local cap=12
+  offset=math.max(0,math.min(offset,math.floor((count-1)/cap)*cap))
+  local by={}; local occupied=0; for i,r in ipairs(live) do local n=tonumber(r.capsule); if n and n>=1 and n<=count then if not by[n] then occupied=occupied+1 end; by[n]={r=r,i=i} end end
+  R(0,0,820,40,12,24,36); R(0,0,820,2,100,185,220)
+  mark(12*sx,8*sy,145*sx)
+  T('REPLIKAS',175,4,14,235,244,249,true,260,16)
+  T('CRIOGENIA',175,22,10,155,184,198,false,260,13)
+  T(count..' CAPSULAS',430,4,12,210,230,240,true,220,15)
+  T(occupied..' OCUP / '..(count-occupied)..' LIVRES',430,22,10,105,220,195,true,380,14)
+  T(intrusion and 'ALERTA' or 'ONLINE',675,4,12,intrusion and 255 or 100,intrusion and 80 or 220,170,true,140,15)
+  R(0,39,820,1,45,70,83)
+  for j=1,cap do local n=offset+j; if n<=count then
+   local x=10+((j-1)%4)*203; local y=46+math.floor((j-1)/4)*54; local ww,hh=193,49
+   local item=by[n]; local r=item and item.r
+   local rr,gg,bb=65,85,99; local cat=r and categories[r.category]; if cat then rr,gg,bb=table.unpack(cat.rgb) elseif r then rr,gg,bb=80,205,185 end
+   R(x,y,ww,hh,15,28,39); R(x,y,3,hh,rr,gg,bb); R(x+4,y,ww-4,13,23,39,51)
+   T(string.format('%02d',n),x+8,y+2,11,225,240,245,true,50,11)
+   if cat then T(r.category=='OMEGA' and 'COMB' or r.category,x+125,y+2,10,rr,gg,bb,true,62,11) end
+   T(r and r.name or 'LIVRE',x+8,y+16,12,225,240,245,true,177,12)
    if r then
-    T(tostring(r.temp)..' C',x+6,y+31,11,rr,gg,bb,true,ww*.46-7,11); T(tostring(r.bpm)..' BPM',x+ww*.5,y+31,11,185,220,230,false,ww*.5-5,11)
-    R(x+6,y+43,ww-12,2,36,52,65); R(x+6,y+43,(ww-12)*math.max(0,math.min(100,r.integrity))/100,2,rr,gg,bb); local wave={0,0,0,1,0,-2,5,-3,0,0,1,0}; for k=0,math.floor(ww-14),3 do local d=(tonumber(r.bpm) or 0)>0 and wave[(math.floor(k/3)-frame)%#wave+1] or 0; R(x+6+k,y+hh-8-d,3,1,rr,gg,bb) end
-   else
-    T('STANDBY',x+6,y+33,11,155,184,198,false,ww-24,12); R(x+ww-17,y+18,9,14,45,65,78); R(x+ww-15,y+20,5,10,17,30,40); R(x+6,y+hh-7,ww-12,1,35,53,65); R(x+6+(frame+n*7)%math.max(1,math.floor(ww-18)),y+hh-7,5,1,65,90,105)
-   end
+    local status=r.state=='CRIOGENIA' and 'CRIO' or r.state=='INSTAVEL' and 'INST' or r.state=='CRITICA' and 'CRIT' or 'ATIVA'
+    T(status..' / '..r.bpm..' BPM',x+8,y+30,10,rr,gg,bb,true,177,12)
+    R(x+8,y+45,177,2,36,52,65); R(x+8,y+45,177*math.max(0,math.min(100,r.integrity))/100,2,rr,gg,bb)
+    if r.state=='CRITICA' then R(x+3,y,ww-3,2,255,45,45) elseif r.state=='INSTAVEL' then R(x+3,y,ww-3,2,245,160,50) end
+    gh(x,y,ww,hh,function() selected=item.i; page='detail' end)
+   else T('STANDBY',x+8,y+30,10,155,184,198,false,177,12); R(x+8,y+45,177,1,35,53,65) end
   end end
-  local fy=218; R(8,fy,180,24,25,65,78); T('REGISTROS',18,fy+5,15,185,230,245,true,160,17); gh(8,fy,180,24,function() page='list'; offset=0 end)
-  R(220,fy,110,24,25,55,70); T('ANTERIOR',228,fy+5,12); gh(220,fy,110,24,function() offset=math.max(0,offset-24) end)
-   T(tostring(math.floor(offset/24)+1)..' / '..math.ceil(count/24),365,fy+5,12)
-   R(480,fy,110,24,25,55,70); T('PROXIMO',488,fy+5,12); gh(480,fy,110,24,function() if offset+24<count then offset=offset+24 end end)
-  R(790,fy+4,5,5,80,pulse,150)
-
+  local fy=216
+  local function B(x,w,t,fn) R(x,fy,w,25,25,55,70); T(t,x+10,fy+6,12,185,230,245,true,w-20,15); gh(x,fy,w,25,fn) end
+  B(10,200,'REGISTROS',function() page='list'; offset=0 end)
+  B(230,170,'ANTERIOR',function() offset=math.max(0,offset-cap) end)
+  T(math.floor(offset/cap)+1 ..' / '..math.ceil(count/cap),420,fy+6,12,220,235,245,true,125,15)
+  B(580,230,'PROXIMO',function() if offset+cap<count then offset=offset+cap end end)
  end)
  elseif page=='list' then
  m.native(function(pw,ph,rect,txt,mark,emblem)
@@ -561,7 +560,7 @@ local function draw()
   local function R(x,y,w,h,a,b,c) rect(x*sx,y*sy,w*sx,h*sy,a,b,c) end
   local function T(t,x,y,z,w,h) txt(tostring(t),x*sx,y*sy,z*sy,210,232,245,true,w*sx,h*sy) end
   R(0,0,820,38,12,24,36); mark(10*sx,5*sy,165*sx); T('ASCLEPIUS / RELATORIO CLINICO',190,5,15,610,17); T(r.name,190,23,11,610,12)
-  local lines=wrapClinical(displayText(clinical(r,r.reportVariant)),55); local capacity=11; local pages=math.max(1,math.ceil(#lines/capacity)); reportPage=math.max(1,math.min(pages,reportPage))
+  local lines=wrapClinical(displayText(clinical(r,r.reportVariant)),48); local capacity=10; local pages=math.max(1,math.ceil(#lines/capacity)); reportPage=math.max(1,math.min(pages,reportPage))
   R(10,42,800,170,17,30,43)
   for j=1,capacity do local line=lines[(reportPage-1)*capacity+j]; if line then T(line,20,47+(j-1)*14,11,780,13) end end
   local function B(x,w,label,fn) R(x,218,w,24,25,65,78); T(label,x+8,223,13,w-16,17); gh(x,218,w,24,fn) end
