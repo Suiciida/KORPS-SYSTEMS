@@ -102,35 +102,35 @@ local function rect(x,y,ww,hh,r,g,b)
  x,y=math.max(0,math.floor(x+.5)),math.max(0,math.floor(y+.5))
  if x2>x and y2>y then gpu.fillRect(id,x,y,x2-x,y2-y,r,g,b) end
 end
-local scale=math.min(w*.80/55,h*.74/40)
+local sx=math.min(w*.86/55,h*.70/40*1.65)
+local sy=sx/1.65
 local cx,cy=w/2,h/2
 local t0=os.clock()
 while true do
  local t=(os.clock()-t0)*math.pi/6
  local c,s=math.cos(t),math.sin(t)
- c=(c<0 and -1 or 1)*math.sqrt(math.abs(c))
- local depth=8*scale*s
+ local depth=3*sy*s
  gpu.clear(id,5,10,16)
  rect(w*.08,h*.09,w*.84,1,21,38,49)
  rect(w*.08,h*.91,w*.84,1,21,38,49)
  for y,row in ipairs(mask) do
-  local yy=cy+(y-21)*scale
+  local yy=cy+(y-21)*sy
   for k=1,#row,2 do
-   local a=cx+(row[k]-27.5)*scale*c
-   local b=cx+(row[k+1]-27.5)*scale*c
+   local a=cx+(row[k]-27.5)*sx*c
+   local b=cx+(row[k+1]-27.5)*sx*c
    local l,r=math.min(a,b),math.max(a,b)
-   local shade=math.floor(85+85*math.abs(s))
-   rect(l-math.abs(depth)/2,yy,r-l+math.abs(depth),scale,shade,shade+12,shade+22)
+   local shade=math.floor(75+65*math.abs(s))
+   rect(l-math.abs(depth)/2,yy,r-l+math.abs(depth),sy,shade,shade+12,shade+22)
   end
  end
- local front=math.abs(depth)/2
+ local front=depth*(c>=0 and 1 or -1)/2
  for y,row in ipairs(mask) do
-  local yy=cy+(y-21)*scale
-  local shade=math.floor(180+48*math.abs(c)+22*math.sin(y/40*math.pi))
+  local yy=cy+(y-21)*sy
+  local shade=math.floor(190+35*math.abs(c)+15*math.sin(y/40*math.pi))
   for k=1,#row,2 do
-   local a=cx+(row[k]-27.5)*scale*c-front
-   local b=cx+(row[k+1]-27.5)*scale*c-front
-   rect(math.min(a,b),yy,math.abs(b-a),scale,shade,math.min(255,shade+5),math.min(255,shade+10))
+   local a=cx+(row[k]-27.5)*sx*c+front
+   local b=cx+(row[k+1]-27.5)*sx*c+front
+   rect(math.min(a,b),yy,math.abs(b-a),sy,shade,math.min(255,shade+5),math.min(255,shade+10))
   end
  end
  gpu.updateDisplay(id)
