@@ -52,7 +52,8 @@ if args[1]=="bind" then
 elseif not id and fs.exists("korps_room_display.cfg") then
  local f=fs.open("korps_room_display.cfg","r"); id=tonumber(f.readLine()); f.close()
 elseif not id and #ids==1 then id=ids[1] end
-if args[1]=="front" then
+if id then local ok,v=pcall(gpu.getDisplayInfo,id); if not ok or not v then id=nil end end
+if args[1]=="front" and id then
  local old=id
  if not old and fs.exists("korps_room_display.cfg") then local f=fs.open("korps_room_display.cfg","r"); old=tonumber(f.readLine()); f.close() end
  local i=old and gpu.getDisplayInfo(old)
@@ -86,10 +87,16 @@ if not id and commands then
  for i=1,5 do if same(bx-rx,by,bz-rz) then bx,bz=bx-rx,bz-rz else break end end
  for j=0,3 do for i=0,5 do assert(same(bx+i*rx,by+j,bz+i*rz),"Monitor 6x4 nao confirmado") end end
  local opposite={north="south",south="north",east="west",west="east"}
- id=gpu.createDisplayAt(bx,by,bz,opposite[mf],6,4)
+ local target=opposite[mf]
+ for _,candidate in pairs(gpu.listDisplays()) do
+  local ok,v=pcall(gpu.getDisplayInfo,candidate)
+  if ok and v and v.x==bx and v.y==by and v.z==bz and v.facing==target and v.width==6 and v.height==4 then id=candidate; break end
+ end
+ if not id then id=gpu.createDisplayAt(bx,by,bz,target,6,4) end
 end
 assert(id,"Use startup bind X Y Z face ou startup ID")
-local info=assert(gpu.getDisplayInfo(id),"Display indisponivel")
+local ok,info=pcall(gpu.getDisplayInfo,id)
+assert(ok and info,"Display indisponivel apos vinculacao: "..tostring(id))
 if args[1]=="hd" and gpu.createDisplayWithResolution then
  local ok,new=pcall(gpu.createDisplayWithResolution,info.x,info.y,info.z,info.facing,info.width,info.height,2)
  if ok and type(new)=="number" and new~=id then gpu.removeDisplay(id); id=new; info=assert(gpu.getDisplayInfo(id)) else print("HD indisponivel; mantendo display atual") end
