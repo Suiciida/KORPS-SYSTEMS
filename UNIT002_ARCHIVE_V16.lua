@@ -133,6 +133,17 @@ local function button(s,x,y,w,h,label,action)
  txt(s,label,x+math.floor((w-#label*6*z)/2),y+math.floor((h-7*z)/2),z,GREEN)
  s.buttons[#s.buttons+1]={x,y,w,h,action}
 end
+local quiz={
+ {"01 / RESPONSAVEL","QUEM COORDENOU O HCP-02?","ALEXANDRE","LIEBE","NERINE","LIV EMOTT"},
+ {"02 / COMPOSTO","QUAL ERA A VARIANTE DO FLUIDO?","CG-03","HCP-02","CG-01","POD-04"},
+ {"03 / CAPSULAS","ORDENE OS NOMES PELA POD 01 A 04.","NERINE","LIEBE","LIV EMOTT","LILLAC"},
+ {"04 / INTEGRIDADE","QUEM ESTUDAVA A INTEGRIDADE BIOLOGICA?","NERINE","LIEBE","LILLAC","LIV EMOTT"},
+ {"05 / PRESERVACAO","QUAL ERA O OBJETIVO CENTRAL?","MANTER A INTEGRIDADE DO INDIVIDUO","ESTABILIZAR APENAS A CAPSULA","AUMENTAR A TEMPERATURA","PRESERVAR APENAS ORGANISMOS SIMPLES"}
+}
+local function shuffle(s)
+ s.choices={1,2,3,4}
+ for i=4,2,-1 do local j=math.random(i);s.choices[i],s.choices[j]=s.choices[j],s.choices[i] end
+end
 local function paint(s,mode)
  local w,h=s.w,s.h
  local m=16
@@ -149,7 +160,18 @@ local function paint(s,mode)
   txt(s,"ALIMENTACAO INSTAVEL",m,91,1,AMBER)
  elseif s.access then
   txt(s,"ACESSO RESTRITO",m,53,2,c)
-  if s.access=="ok" then
+  if s.access=="quiz" then
+   local q=quiz[s.stage]
+   txt(s,q[1],m,78,2,GREEN)
+   txt(s,q[2],m,98,1,c)
+   for i=1,5 do rect(s,m+(i-1)*70,111,64,3,i<s.stage and GREEN or DIM) end
+   if s.stage==3 then txt(s,"POD 0"..s.order..(s.quizError and " / ERRO - REINICIE A ORDEM" or " / SELECIONE O NOME"),m,119,1,AMBER)
+   elseif s.quizError then txt(s,"ERRO / CONSULTE OS REGISTROS",m,119,1,AMBER) end
+   for i,v in ipairs(s.choices) do
+    button(s,m,132+(i-1)*22,w-2*m,20,q[v+2],"answer"..v)
+   end
+   button(s,m,h-25,w-2*m,19,"CONSULTAR ARQUIVOS","review")
+  elseif s.access=="ok" then
    txt(s,"ALEXANDRE / HCP-02",m,78,2,GREEN)
    txt(s,"ARQUIVO PESSOAL / REGISTRO RECUPERADO",m,98,1,AMBER)
    local lines={"PROJETO: PRESERVACAO CRIOGENICA HUMANA.","RESPONSAVEL: ALEXANDRE - UNIT 002.","OBJETIVO: INTEGRIDADE BIOLOGICA DURANTE", "TODO O PROCESSO DE PRESERVACAO.","QUATRO INDIVIDUOS REGISTRADOS.","ENCERRAMENTO NAO DOCUMENTADO."}
@@ -258,7 +280,27 @@ while true do
       elseif k=="corrupt" then s.access="corrupt"
       elseif k=="archive" then s.access="ok"
       elseif k=="door" and s.access=="corrupt" then
-       pulse(DOOR_SIDE);s.door=not s.door;s.opened=true
+       if not s.validated then
+        s.stage=s.stage or 1;s.order=s.order or 1;s.access="quiz";shuffle(s)
+       else
+        pulse(DOOR_SIDE);s.door=not s.door;s.opened=true
+       end
+      elseif k=="review" and s.access=="quiz" then
+       s.access=nil;s.nextPage=os.clock()+20
+      elseif s.access=="quiz" and k:match("^answer%d$") then
+       local v=tonumber(k:sub(7))
+       local expected=s.stage==3 and s.order or 1
+       if v==expected then
+        s.quizError=false
+        if s.stage==3 and s.order<4 then s.order=s.order+1
+        else s.stage=s.stage+1 end
+        if s.stage>5 then s.validated=true;s.access="corrupt"
+        else shuffle(s) end
+       else
+        s.quizError=true
+        if s.stage==3 then s.order=1 end
+        shuffle(s)
+       end
       elseif k=="wake" and s.access=="corrupt" and s.opened and not s.awake then
        pulse(WAKE_SIDE);s.awake=true
       elseif k=="LIMPAR" then s.pin="";s.denied=false
