@@ -112,9 +112,9 @@ end
 local sx=math.min(w*.86/55,h*.70/40*1.65)
 local sy=sx/1.65
 local cx,cy=w/2,h/2
-local t0=os.clock()
-while true do
- local t=(os.clock()-t0)*math.pi/6
+local t=0
+local last=os.epoch("utc")
+local function frame()
  local c,s=math.cos(t),math.sin(t)
  local depth=3*sy*s
  gpu.clear(id,5,10,16)
@@ -141,5 +141,16 @@ while true do
   end
  end
  gpu.updateDisplay(id)
- sleep(.05)
+end
+while true do
+ local now=os.epoch("utc")
+ local dt=math.max(.05,math.min(.25,(now-last)/1000)); last=now
+ t=(t+dt*math.pi/6)%(2*math.pi)
+ local ok,err=pcall(frame)
+ if not ok then
+  print("Render: "..tostring(err))
+  local valid,v=pcall(gpu.getDisplayInfo,id)
+  if not valid or not v then sleep(2); os.reboot() end
+  sleep(.5)
+ else sleep(.05) end
 end
