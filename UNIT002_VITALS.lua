@@ -138,6 +138,17 @@ local function wave(t,bpm)
  local function peak(at,width,amp) return amp*math.exp(-((f-at)/width)^2) end
  return peak(.15,.035,.12)-peak(.32,.018,.18)+peak(.36,.018,.85)-peak(.40,.022,.36)+peak(.65,.08,.22)
 end
+local wakePath="unit002_awake.state"
+local wakeStart=nil
+local wakeElapsed=0
+if fs.exists(wakePath) then local f=fs.open(wakePath,"r");wakeStart=tonumber(f.readAll());f.close() end
+local function checkWake()
+ if redstone.getInput("bottom") and not wakeStart then
+  wakeStart=os.epoch("utc")
+  local f=assert(fs.open(wakePath,"w"));f.write(tostring(wakeStart));f.close()
+ end
+ if wakeStart then wakeElapsed=math.max(0,(os.epoch("utc")-wakeStart)/1000) end
+end
 local function draw(s)
  local id=s.id
  local p=profiles[id]
@@ -155,12 +166,14 @@ local function draw(s)
   s.native.drawText(s.display,t,xx,yy,math.floor(color/65536)%256,math.floor(color/256)%256,color%256,"DejaVu Sans",size,z==2 and "bold" or "plain")
  end
  local now=os.clock()
- local awake=redstone.getInput("back")
- local bpm=p[3]+(awake and 32 or 0)+math.floor(2*math.sin(now/8))
- local bpm2=32+(awake and 28 or 0)+math.floor(2*math.sin(now/11))
- local temp=p[4]+(awake and 8 or 0)+.2*math.sin(now/13)
- local spo=p[5]+(awake and 8 or 0)
- local neural=p[6]+(awake and 35 or 0)
+ local awake=wakeStart~=nil
+ local progress=awake and math.min(1,wakeElapsed/45) or 0
+ local ready=awake and progress>=1
+ local bpm=p[3]+math.floor(32*progress)+math.floor(2*math.sin(now/8))
+ local bpm2=32+math.floor(28*progress)+math.floor(2*math.sin(now/11))
+ local temp=p[4]+math.floor(8*progress)+.2*math.sin(now/13)
+ local spo=p[5]+math.floor(8*progress)
+ local neural=p[6]+math.floor(35*progress)
  R(0,0,256,256,BG)
  if w<128 or h<128 then
   local lines=robot and {"POD-04","LILLAC","CORE 24HZ","TEMP 17.8","PWR 86%","HIBERNACAO"} or {p[2].." CC"..id,dual and "LIEBE" or (id==65 and "NERINE" or id==66 and "LILLAC" or "LIV EMOTT"),"BPM "..bpm,dual and "H2 "..bpm2 or string.format("T %.1f",temp),"O2 "..spo,awake and "RECUP." or "CRIO"}
@@ -188,7 +201,7 @@ local function draw(s)
  if dual then
   graph(60,35,bpm,"CORACAO PRIMARIO",0)
   graph(114,35,bpm2,"CORACAO SECUNDARIO",.43)
- elseif robot then graph(60,89,24+(awake and 24 or 0),"OSCILACAO DO NUCLEO",0)
+ elseif robot then graph(60,89,24+math.floor(24*progress),"OSCILACAO DO NUCLEO",0)
  else graph(60,89,bpm,"ELETROCARDIOGRAMA",0) end
  R(8,169,240,1,DIM)
  T(string.format("TEMP %.1f C",temp),8,177,1)
@@ -196,7 +209,7 @@ local function draw(s)
  T((robot and "PROCESSADOR " or "ATIV. NEURAL ")..neural.."%",8,193,1)
  T(robot and "CIRCUITOS / ESTAVEIS" or dual and "IMPLANTES / ONLINE" or "FLUIDO / CG-03",8,208,1)
  R(8,224,240,1,DIM)
- T(robot and (awake and "REATIVACAO ATIVA" or "HIBERNACAO ATIVA") or (awake and "RECUPERACAO ATIVA" or "PRESERVACAO ATIVA"),8,233,1,AMBER)
+ T(robot and (ready and "UNIDADE OPERACIONAL" or awake and "REATIVACAO ATIVA" or "HIBERNACAO ATIVA") or (ready and "INDIVIDUO DESPERTO" or awake and "RECUPERACAO ATIVA" or "PRESERVACAO ATIVA"),8,233,1,AMBER)
  T("CC-"..id,205,233,1,DIM)
  s.g.sync()
 end
@@ -207,7 +220,9 @@ for _,id in ipairs(ids) do
  if ok then screens[id]=v;print("ONLINE monitor_"..id.." "..v.w.."x"..v.h)
  else print("ERRO monitor_"..id..": "..tostring(v)) end
 end
-while true do
+local function renderLoop()
+ while true do
+ checkWake()
  for _,id in ipairs(ids) do
   if screens[id] then
    local ok,err=pcall(draw,screens[id])
@@ -216,3 +231,10 @@ while true do
  end
  sleep(.25)
 end
+
+end
+local function wakeLoop()
+ checkWake()
+ while true do os.pullEvent("redstone");checkWake() end
+end
+parallel.waitForAny(renderLoop,wakeLoop)
