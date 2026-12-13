@@ -27,7 +27,7 @@ local function displayText(v)
  return (s:gsub('[\128-\255]+',' '))
 end
 local G=(function()
- local gpu=peripheral.wrap('back'); if not peripheral.hasType('back','directgpu') then gpu=nil end
+ local gpu=nil -- Legacy DirectGPU helpers disabled; all active screens use CCExpanded.
  local path='korps_gpu.cfg'; local cfg={}; local active={}
  if fs.exists(path) then local f=fs.open(path,'r'); cfg=textutils.unserialize(f.readAll()) or {}; f.close() end
  local function save() local f=assert(fs.open(path,'w')); f.write(textutils.serialize(cfg)); f.close() end
@@ -253,88 +253,10 @@ local G=(function()
   q.clear();active[n]=q;return q
  end
  local function wrap(n)
-  if n:match('^cce_gpu_') then return cceWrap(n) end
-  local m=peripheral.wrap(n); if not m then return end
-  local w,h=m.getSize(); local rows,prev={},{}; local x,y=1,1; local fg,bg='0','f'; local palette={}; local id,info; local ok,a,b=pcall(getId,n); if ok then id,info=a,b else print('GPU '..n..': '..tostring(a)) end
-  local function rgb(c) local v=palette[c]; if not v then local r,g,b=m.getPaletteColor(colors.fromBlit(c)); v={math.floor(r*255+.5),math.floor(g*255+.5),math.floor(b*255+.5)} end; return table.unpack(v) end
-  local function blank() return {string.rep(' ',w),string.rep(fg,w),string.rep(bg,w)} end
-  local function clear() for j=1,h do rows[j]=blank() end end
-  clear(); local q={}
-  q.getSize=function() return w,h end
-  q.setTextScale=function(s) m.setTextScale(s); w,h=m.getSize(); prev={}; clear() end
-  q.getTextScale=m.getTextScale
-  q.setCursorPos=function(a,b) x,y=a,b end
-  q.setTextColor=function(c) fg=colors.toBlit(c) end
-  q.setBackgroundColor=function(c) bg=colors.toBlit(c) end
-  q.setPaletteColor=function(c,r,g,b) local k=colors.toBlit(c); local v=g and {math.floor(r*255+.5),math.floor(g*255+.5),math.floor(b*255+.5)} or {math.floor(r/65536)%256,math.floor(r/256)%256,r%256}; local o=palette[k]; if not o or o[1]~=v[1] or o[2]~=v[2] or o[3]~=v[3] then palette[k]=v; if g then m.setPaletteColor(c,r,g,b) else m.setPaletteColor(c,r) end; prev={} end end
-  q.clear=clear
-  q.blit=function(t,f,b) if y>=1 and y<=h then local l=math.max(1,x); local r=math.min(w,x+#t-1); if l<=r then local row=rows[y]; for i,v in ipairs({t,f,b}) do row[i]=row[i]:sub(1,l-1)..v:sub(l-x+1,r-x+1)..row[i]:sub(r+1) end end end; x=x+#t end
-  q.write=function(t) t=tostring(t); q.blit(t,string.rep(fg,#t),string.rep(bg,#t)) end
-  local function bitmap(t,x,y,size,r,g,b,maxw)
-   local pw,ph=info.pixelWidth,info.pixelHeight
-   local stretch=pw/ph/(info.width/info.height)
-   local str=displayText(t):upper()
-   local sy=math.max(1,math.floor(size/8)); local sx=math.max(1,math.floor(sy*stretch+.5))
-   local aw=math.min(maxw or pw-x,pw-x)
-   while sy>1 and #str*6*sx>aw do sy=sy-1; sx=math.max(1,math.floor(sy*stretch+.5)) end
-   local count=math.max(0,math.floor((aw+sx)/(6*sx))); str=str:sub(1,count)
-   for j=1,#str do local ch=str:sub(j,j); local rows=font5[ch] or font5['-']; if ch~=' ' then
-    for yy=1,7 do local k=0; while k<5 do if bit32.band(rows[yy],2^(4-k))~=0 then local start=k; repeat k=k+1 until k>=5 or bit32.band(rows[yy],2^(4-k))==0; local py=y+(yy-1)*sy; if py+sy<=ph then gpu.fillRect(id,math.floor(x+((j-1)*6+start)*sx),math.floor(py),(k-start)*sx,sy,r,g,b) end else k=k+1 end end end
-   end end
-  end
-  local lastError
-  local function diagnostic(e)
-   local msg=n..': '..tostring(e)
-   if msg==lastError then return end
-   lastError=msg
-   local f=fs.open('nexus_gpu.log','a'); if f then f.writeLine(msg); f.close() end
-  end
-  local nativeActive=false
-  q.native=function(paint,partial)
-   if not id then local ok,a,b=pcall(getId,n); if ok then id,info=a,b end end
-   if not id then diagnostic('Sem display vinculado'); return false end
-   local ok,e=pcall(function()
-    local pw,ph=info.pixelWidth,info.pixelHeight
-    local function R(x,y,w,h,r,g,b) gpu.fillRect(id,math.floor(x*pw/800),math.floor(y*ph/400),math.max(1,math.floor(w*pw/800)),math.max(1,math.floor(h*ph/400)),r,g,b) end
-    local function T(t,x,y,size,r,g,b) bitmap(t,math.floor(x*pw/800),math.floor(y*ph/400),math.max(1,math.floor(size*ph/400)),r,g,b) end
-    local function L(x,y,w) gpu.loadPNGRegionBytes(id,logoMini,math.floor(x*pw/800),math.floor(y*ph/400),math.floor(w*pw/800),math.max(1,math.floor(w*ph/800*(info.width/info.height)*193/763))) end
-    local function tree(x,y,w,h,r,g,b,progress)
-     local target=h*(64/76)*(info.height/info.width)*2; local tw=math.min(w,target); x=x+(w-tw)/2; w=tw
-     local cut=math.floor(76*math.max(0,math.min(1,progress or 0)))
-     for j=cut+1,76 do local row=treeMask[j]; for k=1,#row,2 do R(x+row[k]*w/64,y+(j-1)*h/76,row[k+1]*w/64,h/76,r,g,b) end end
-    end
-    if not partial then gpu.clear(id,8,14,20) end; paint(R,T,L,tree); gpu.updateDisplay(id)
-   end); nativeActive=ok
-   local status=ok and 'NATIVE OK' or ('NATIVE ERROR '..tostring(e))
-   if renderStatus[n]~=status then renderStatus[n]=status; local f=fs.open('nexus_render.db','w'); if f then for k,v in pairs(renderStatus) do f.writeLine(k..' '..v) end; f.close() end end
-   if not ok then prev={}; diagnostic(e); id=nil; info=nil end; return ok
-  end
-  local function renderGPU(changed)
-   local pw,ph=info.pixelWidth,info.pixelHeight; local cw,ch=pw/w,ph/h; local size=math.max(1,math.floor(math.min(ch*.83,cw*1.5))); local font='Monospaced'
-   for _,j in ipairs(changed) do local row=rows[j]; local yy=math.floor((j-1)*ch); local hh=math.floor(j*ch)-yy; local k=1
-    while k<=w do local c=row[3]:sub(k,k); local z=k; while z<w and row[3]:sub(z+1,z+1)==c do z=z+1 end; local xx=math.floor((k-1)*cw); gpu.fillRect(id,xx,yy,math.floor(z*cw)-xx,hh,rgb(c)); k=z+1 end
-    k=1; while k<=w do local c=row[2]:sub(k,k); local z=k; while z<w and row[2]:sub(z+1,z+1)==c do z=z+1 end; local t=row[1]:sub(k,z); local lead=t:match('^%s*'); local txt=t:sub(#lead+1):gsub('%s+$',''); if #txt>0 then local r,g,b=rgb(c); bitmap(txt,math.floor((k-1+#lead)*cw),yy,size,r,g,b,math.floor((z-k+1-#lead)*cw)) end; k=z+1 end
-    if false and j==1 and row[1]:find('K O R P S',1,true) then local lw=math.min(math.floor(cw*11),math.floor(hh*760/193)); local lh=math.floor(lw*193/763*ph/pw*(info.width/info.height)); if lh>0 then gpu.loadPNGRegionBytes(id,logoBoot,0,yy,lw,lh) end end
-   end
-   gpu.updateDisplay(id)
-  end
-  q.flush=function() if nativeActive then nativeActive=false; prev={}; return end; local changed={}; for j,row in ipairs(rows) do local key=table.concat(row); if prev[j]~=key then changed[#changed+1]=j; m.setCursorPos(1,j); m.blit(table.unpack(row)); prev[j]=key end end; if id and #changed>0 then local ok,e=pcall(renderGPU,changed); if not ok then diagnostic(e); prev={} end end end
-  q.pollTouch=function()
-   if not id or not info then return end
-   for k=1,32 do
-    local ok,ev=pcall(gpu.pollEvent,id)
-    if not ok or not ev then return end
-    if ev.type=='mouse_click' and (ev.button==0 or ev.button==1) and type(ev.x)=='number' and type(ev.y)=='number' then
-     if ev.x>=0 and ev.x<info.pixelWidth and ev.y>=0 and ev.y<info.pixelHeight then
-      return ev.x*800/info.pixelWidth,ev.y*400/info.pixelHeight
-     end
-    end
-   end
-  end
-  if id then pcall(gpu.clearEvents,id) end
-  active[n]=q; return q
+  assert(peripheral.hasType(n,'cce_gpu'),'GPU CCExpanded necessaria: '..n)
+  return cceWrap(n)
  end
- return {wrap=wrap,setup=setup,flush=function(n) if active[n] then active[n].flush() end end,forget=function(n) active[n]=nil end}
+ return {wrap=wrap,setup=function() return false end,flush=function(n) if active[n] then active[n].flush() end end,forget=function(n) active[n]=nil end}
 end)()
 if G.setup({...}) then return end
 -- KORPS | CC:Tweaked
@@ -353,8 +275,23 @@ local function save(path,v)
 end
 local roles={'NEXUS','TERMINAL 01','TERMINAL 02','TERMINAL 03'}
 -- Fixed network: never assign roles by discovery order.
-local config={NEXUS='left',['TERMINAL 01']='cce_gpu_2',['TERMINAL 02']='cce_gpu_1',['TERMINAL 03']='cce_gpu_0'}
-save(CFG,config)
+local config={['TERMINAL 01']='cce_gpu_2',['TERMINAL 02']='cce_gpu_1',['TERMINAL 03']='cce_gpu_0'}
+do
+ local previous=load(CFG,{})
+ local requested=({...})[1]
+ local function eligible(n)
+  return type(n)=='string' and peripheral.hasType(n,'cce_gpu') and n~=config['TERMINAL 01'] and n~=config['TERMINAL 02'] and n~=config['TERMINAL 03']
+ end
+ if requested then assert(eligible(requested),'GPU NEXUS invalida ou ocupada'); config.NEXUS=requested
+ elseif eligible(previous.NEXUS) then config.NEXUS=previous.NEXUS
+ else
+  local candidates={}
+  for _,n in ipairs(peripheral.getNames()) do if eligible(n) then candidates[#candidates+1]=n end end
+  if #candidates==1 then config.NEXUS=candidates[1]
+  else print('NEXUS: selecione GPU livre: '..table.concat(candidates,', ')); print('Execute startup <nome da GPU>') end
+ end
+ if config.NEXUS then save(CFG,config) end
+end
 local states={'ESTAVEL','DORMENTE','DESPERTANDO','INSTAVEL','CRITICO'}
 local profiles={{-196,99,98,94,100,8},{-198,99,100,96,100,2},{-170,97,82,90,98,45},{-145,85,55,65,87,68},{-90,60,20,30,62,90}}
 local db=load(DB,{mode=1,logs={'Sistema KORPS inicializado.'}})
@@ -457,7 +394,7 @@ openLink()
 local function connect()
  for _,r in ipairs(roles) do
   local n=config[r]; local old=screens[r]
-  if n and peripheral.isPresent(n) and (peripheral.getType(n)=='cce_gpu' or (peripheral.getType(n)=='monitor' and peripheral.call(n,'isColor'))) then
+  if n and peripheral.isPresent(n) and peripheral.hasType(n,'cce_gpu') then
    if not old then
     local ok,m=pcall(G.wrap,n); if ok and m then m.setTextScale(0.5)
     m.setPaletteColor(C.black,0x080e14); m.setPaletteColor(C.gray,0x202d39); m.setPaletteColor(C.lightGray,0x789da9); m.setPaletteColor(C.cyan,0xb9e6f4); m.setPaletteColor(C.blue,0x22566b); m.setPaletteColor(C.lime,0x64e0ac)
@@ -1175,7 +1112,7 @@ local function render()
     if r~='NEXUS' and wakeState=='WAIT' and s.waitBlank then return end
     if m.beginFrame then m.beginFrame() end
     if r=='NEXUS' then nexus(s,r) elseif wakeState~='ON' then wakeScreen(s,r) else terminal(s,r) end
-    if m.beginFrame and m.nativeStatus~='ok' and wakeState=='ON' and not (r=='TERMINAL 03' and db.intrusion) then
+    if m.beginFrame and m.nativeStatus~='ok' and (r=='NEXUS' or wakeState=='ON') and not (r=='TERMINAL 03' and db.intrusion) then
      local reason=m.nativeError or 'Native renderer not selected'
      local f=fs.open('nexus_render_errors.log','a'); local signature=r..' '..s.page..' '..reason
      if f then if s.lastRenderError~=signature then f.writeLine(signature) end; f.close() end
