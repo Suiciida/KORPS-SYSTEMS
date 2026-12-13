@@ -90,6 +90,10 @@ if not id and commands then
 end
 assert(id,"Use startup bind X Y Z face ou startup ID")
 local info=assert(gpu.getDisplayInfo(id),"Display indisponivel")
+if args[1]=="hd" and gpu.createDisplayWithResolution then
+ local ok,new=pcall(gpu.createDisplayWithResolution,info.x,info.y,info.z,info.facing,info.width,info.height,2)
+ if ok and type(new)=="number" and new~=id then gpu.removeDisplay(id); id=new; info=assert(gpu.getDisplayInfo(id)) else print("HD indisponivel; mantendo display atual") end
+end
 local f=fs.open("korps_room_display.cfg","w"); f.writeLine(tostring(id)); f.close()
 local w,h=info.pixelWidth,info.pixelHeight
 assert(w>0 and h>0,"Resolucao invalida")
@@ -98,13 +102,14 @@ local function rect(x,y,ww,hh,r,g,b)
  x,y=math.max(0,math.floor(x+.5)),math.max(0,math.floor(y+.5))
  if x2>x and y2>y then gpu.fillRect(id,x,y,x2-x,y2-y,r,g,b) end
 end
-local scale=math.min(w*.70/55,h*.76/40)
+local scale=math.min(w*.80/55,h*.74/40)
 local cx,cy=w/2,h/2
 local t0=os.clock()
 while true do
  local t=(os.clock()-t0)*math.pi/6
  local c,s=math.cos(t),math.sin(t)
- local depth=4*scale*s
+ c=(c<0 and -1 or 1)*math.sqrt(math.abs(c))
+ local depth=8*scale*s
  gpu.clear(id,5,10,16)
  rect(w*.08,h*.09,w*.84,1,21,38,49)
  rect(w*.08,h*.91,w*.84,1,21,38,49)
@@ -114,14 +119,14 @@ while true do
    local a=cx+(row[k]-27.5)*scale*c
    local b=cx+(row[k+1]-27.5)*scale*c
    local l,r=math.min(a,b),math.max(a,b)
-   local shade=math.floor(65+70*math.abs(s))
+   local shade=math.floor(85+85*math.abs(s))
    rect(l-math.abs(depth)/2,yy,r-l+math.abs(depth),scale,shade,shade+12,shade+22)
   end
  end
  local front=math.abs(depth)/2
  for y,row in ipairs(mask) do
   local yy=cy+(y-21)*scale
-  local shade=math.floor(185+55*math.abs(c)+12*math.sin(y/40*math.pi))
+  local shade=math.floor(180+48*math.abs(c)+22*math.sin(y/40*math.pi))
   for k=1,#row,2 do
    local a=cx+(row[k]-27.5)*scale*c-front
    local b=cx+(row[k+1]-27.5)*scale*c-front
