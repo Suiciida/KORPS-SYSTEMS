@@ -37,7 +37,7 @@ local common={
  {"UNIT 002","ARQUIVO ROOT","Instalacao experimental isolada, com autonomia de pesquisa.","Preservacao, testes criogenicos e contencao biologica. Transferencia de resultados sujeita a autorizacao do responsavel."}
 }
 local sets={
- {names={"cc_gpu_04","cce_gpu_4","cce_gpu_04","cc_gpu_4"},label="04",pages={
+ {names={"left","cc_gpu_04","cce_gpu_4","cce_gpu_04","cc_gpu_4"},label="04",pages={
  {"LIEBE","POD-02 / REGISTRO 02","Especialidade: pesquisa cientifica. Funcao adicional: combatente. Patente inferior a tenente.","Participacao experimental. Localizacao nao encontrada. Registro incompleto."},
  {"LIEBE","ESTUDOS DE COMPATIBILIDADE","Participacao nos estudos de compatibilidade e avaliacao das condicoes de preservacao."},
  {"LIV EMOTT","POD-03 / REGISTRO 03","Especialidade: pesquisa cientifica. Funcao adicional: tenente de combatente.","Participacao experimental. Localizacao nao encontrada. Registro incompleto."},
