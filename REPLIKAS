@@ -194,7 +194,24 @@ local G=(function()
      local s=displayText(t):upper()
      local aw=math.floor(math.min(pw-x-1,maxw or pw-x-1))
      local ah=math.floor(math.min(ph-y-1,maxh or ph-y-1))
-     if aw<3 or ah<7 or #s==0 then return end
+     if aw<3 or ah<5 or #s==0 then return end
+     if cce and (#s*6>aw or size<8) then
+      local count=math.floor((aw+1)/4)
+      if count<1 then return end
+      if #s>count then s=s:sub(1,math.max(0,count-1))..'.' end
+      for j=1,#s do
+       local f=font5[s:sub(j,j)] or font5['-']
+       if s:sub(j,j)~=' ' then
+        for yy,src in ipairs({1,2,4,6,7}) do
+         for k,mask in ipairs({24,4,3}) do
+          if bit32.band(f[src],mask)~=0 then rect(math.floor(x)+(j-1)*4+k-1,math.floor(y)+yy-1,1,1,r or 225,g or 239,b or 245) end
+         end
+        end
+       end
+      end
+      return
+     end
+     if ah<7 then return end
      local stretch=pw/ph/(n=='back' and 5/3 or 1)
      local sy=math.max(1,math.floor(math.min(ah/7,size/9)))
      local sx=math.max(1,math.floor(sy*stretch+.5))
@@ -226,6 +243,13 @@ local G=(function()
     end
     local function emblem(cat,x,y,w,h)
      local a=categories[cat]; if not a then return end
+     if cce then
+      local masks={A={0,96,96,240,240,408,408,892,636,1566,1054,63},B={0,3584,1536,1536,1799,1855,1915,2019,963,963,927,799},C={0,32,440,824,1896,1632,1632,1792,1800,1008,224,0},OMEGA={1020,2046,3591,3075,3075,3075,1950,924,144,3735,3999,3591}}
+      local mask=masks[cat]; if not mask then return end
+      local z=math.max(1,math.floor(math.min(w,h,12))); local ox=math.floor(x+(w-z)/2); local oy=math.floor(y+(h-z)/2)
+      for j=0,z-1 do for k=0,z-1 do if bit32.band(mask[math.floor(j*12/z)+1],2^(11-math.floor(k*12/z)))~=0 then rect(ox+k,oy+j,1,1,table.unpack(a.rgb)) end end end
+      return
+     end
      local physical=n=='back' and 5/3 or 1
      local ratio=a.ratio*ph/pw*physical
      local iw=math.min(w,h/ratio); local ih=iw*ratio
@@ -520,11 +544,11 @@ local function draw()
    local rr,gg,bb=65,85,99; local cat=r and categories[r.category]; if cat then rr,gg,bb=table.unpack(cat.rgb) elseif r then rr,gg,bb=80,205,185 end
    R(x,y,ww,hh,15,28,39); R(x,y,3,hh,rr,gg,bb); R(x+4,y,ww-4,13,23,39,51)
    T(string.format('%02d',n),x+8,y+2,11,225,240,245,true,50,11)
-   if cat then T(r.category=='OMEGA' and 'COMB' or r.category,x+125,y+2,10,rr,gg,bb,true,62,11) end
+   if cat then emblem(r.category,(x+150)*sx,(y+1)*sy,34*sx,15*sy) end
    T(r and r.name or 'LIVRE',x+8,y+16,12,225,240,245,true,177,12)
    if r then
     local status=r.state=='CRIOGENIA' and 'CRIO' or r.state=='INSTAVEL' and 'INST' or r.state=='CRITICA' and 'CRIT' or 'ATIVA'
-    T(status..' / '..r.bpm..' BPM',x+8,y+30,10,rr,gg,bb,true,177,12)
+    T(status..' / '..r.bpm..' BPM',x+8,y+30,8,rr,gg,bb,true,177,12)
     R(x+8,y+45,177,2,36,52,65); R(x+8,y+45,177*math.max(0,math.min(100,r.integrity))/100,2,rr,gg,bb)
     if r.state=='CRITICA' then R(x+3,y,ww-3,2,255,45,45) elseif r.state=='INSTAVEL' then R(x+3,y,ww-3,2,245,160,50) end
     gh(x,y,ww,hh,function() selected=item.i; page='detail' end)
