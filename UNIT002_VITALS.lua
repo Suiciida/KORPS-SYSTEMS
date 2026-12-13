@@ -168,7 +168,7 @@ local function draw(s)
  end
  logo(s,math.floor(8*w/256),math.floor(6*h/256),math.floor(72*w/256))
  T("UNIT 002 / POD-"..p[2],92,8,1,GREEN)
- T(p[1],8,29,2)
+ T(p[1],92,26,2)
  R(8,52,240,1,DIM)
  local function graph(y,gh,rate,label,phase)
   T(label,8,y,1,GREEN)
@@ -195,7 +195,7 @@ local function draw(s)
  T(dual and "IMPLANTES / ONLINE" or "FLUIDO / CG-03",8,208,1)
  R(8,224,240,1,DIM)
  T(awake and "RECUPERACAO ATIVA" or "PRESERVACAO ATIVA",8,233,1,AMBER)
- T("CC-"..id,205,245,1,DIM)
+ T("CC-"..id,205,233,1,DIM)
  s.g.sync()
 end
 local screens={}
