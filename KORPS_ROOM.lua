@@ -52,6 +52,30 @@ if args[1]=="bind" then
 elseif not id and fs.exists("korps_room_display.cfg") then
  local f=fs.open("korps_room_display.cfg","r"); id=tonumber(f.readLine()); f.close()
 elseif not id and #ids==1 then id=ids[1] end
+if not id and commands then
+ local x,y,z=commands.getBlockPosition()
+ local own=commands.getBlockInfo(x,y,z)
+ local face=own.state and own.state.facing
+ local dirs={north={0,-1},south={0,1},east={1,0},west={-1,0}}
+ local d=dirs[face]
+ assert(d,"Orientacao do computador indisponivel")
+ local bx,bz=x-d[1],z-d[2]
+ local b=commands.getBlockInfo(bx,y,bz)
+ assert(b.name and b.name:find("monitor"),"Monitor nao encontrado atras")
+ local st=b.state or {}
+ local mf=st.facing or face
+ local md=assert(dirs[mf],"Orientacao do monitor invalida")
+ local rx,rz=-md[2],md[1]
+ local function same(xx,yy,zz)
+  local v=commands.getBlockInfo(xx,yy,zz)
+  return v.name==b.name and v.state and v.state.facing==mf
+ end
+ local by=y
+ for i=1,3 do if same(bx,by-1,bz) then by=by-1 else break end end
+ for i=1,5 do if same(bx-rx,by,bz-rz) then bx,bz=bx-rx,bz-rz else break end end
+ for j=0,3 do for i=0,5 do assert(same(bx+i*rx,by+j,bz+i*rz),"Monitor 6x4 nao confirmado") end end
+ id=gpu.createDisplayAt(bx,by,bz,mf,6,4)
+end
 assert(id,"Use startup bind X Y Z face ou startup ID")
 local info=assert(gpu.getDisplayInfo(id),"Display indisponivel")
 local f=fs.open("korps_room_display.cfg","w"); f.writeLine(tostring(id)); f.close()
