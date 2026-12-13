@@ -118,49 +118,67 @@ local function logo(s,x,y,w)
   end
  end
 end
+local function button(s,x,y,w,h,label,action)
+ rect(s,x,y,w,h,0x263b20)
+ rect(s,x,y,w,1,DIM);rect(s,x,y+h-1,w,1,DIM)
+ local z=math.max(1,math.min(2,math.floor((w-8)/(6*#label))))
+ txt(s,label,x+math.floor((w-#label*6*z)/2),y+math.floor((h-7*z)/2),z,GREEN)
+ s.buttons[#s.buttons+1]={x,y,w,h,action}
+end
 local function paint(s,mode)
  local w,h=s.w,s.h
- local z=math.max(1,math.floor(math.min(w/190,h/128)))
- local m=8*z
+ local m=16
+ s.buttons={}
  rect(s,0,0,w,h,BG)
  if mode=="off" then s.g.sync();return end
  local c=mode=="dim" and DIM or GREEN
- local lw=math.floor(w*.32)
- logo(s,m,m,lw)
- txt(s,"UNIT 002 / "..s.label,math.floor(w*.55),m,z,c)
- txt(s,"ARCHIVE",math.floor(w*.55),m+10*z,z,DIM)
- local top=math.max(math.floor(lw*61/240)+m+8*z,24*z)
- rect(s,m,top,w-2*m,1,DIM)
+ logo(s,m,12,100)
+ txt(s,"UNIT 002 / "..s.label,w-104,14,1,c)
+ txt(s,"HCP-02 / ARCHIVE",w-104,25,1,DIM)
+ rect(s,m,43,w-2*m,1,DIM)
  if mode=="boot" then
-  txt(s,"RECUPERANDO ARQUIVOS...",m,top+15*z,z,c)
-  txt(s,"ALIMENTACAO INSTAVEL",m,top+30*z,z,AMBER)
+  txt(s,"RECUPERANDO ARQUIVOS...",m,65,2,c)
+  txt(s,"ALIMENTACAO INSTAVEL",m,91,1,AMBER)
+ elseif s.access then
+  txt(s,"ACESSO RESTRITO",m,53,2,c)
+  if s.access=="ok" then
+   txt(s,"ACESSO AUTORIZADO",m,91,2,GREEN)
+   button(s,m,h-36,w-2*m,24,"VOLTAR","back")
+  else
+   txt(s,string.rep("*",#s.pin)..string.rep("_",8-#s.pin),m,75,2,AMBER)
+   if s.denied then txt(s,"SENHA INCORRETA",w-110,80,1,AMBER) end
+   local keys={"1","2","3","4","5","6","7","8","9","LIMPAR","0","OK"}
+   local bw=math.floor((w-2*m-12)/3)
+   for i,k in ipairs(keys) do button(s,m+((i-1)%3)*(bw+6),98+math.floor((i-1)/3)*29,bw,25,k,k) end
+   button(s,m,h-29,w-2*m,20,"VOLTAR","back")
+  end
  else
   local p=s.pages[s.index]
-  local titlez=math.max(1,math.min(z*2,math.floor((w-2*m)/(#p[1]*6))))
-  txt(s,p[1],m,top+8*z,titlez,c)
-  local y=top+12*z+titlez*9
-  txt(s,p[2],m,y,math.max(1,math.min(z,math.floor((w-2*m)/(6*#p[2])))),AMBER)
-  y=y+19*z
-  local bodyz=math.max(1,math.min(2,math.floor((w-2*m)/150)))
-  local available=h-19*z-y
-  local function needed(k) local count=0;for i=3,#p do count=count+#wrap(p[i],math.floor((w-2*m)/(6*k)))*10*k+8*z end;return count end
-  while bodyz>1 and needed(bodyz)>available do bodyz=bodyz-1 end
-  local n=math.floor((w-2*m)/(6*bodyz))
-  for i=3,#p do
-   for _,line in ipairs(wrap(p[i],n)) do
-    txt(s,line,m,y,bodyz,c);y=y+10*bodyz
-   end
-   y=y+8*z
+  local tz=math.max(1,math.min(2,math.floor((w-2*m)/(6*#p[1]))))
+  txt(s,p[1],m,54,tz,c)
+  txt(s,p[2],m,76,1,AMBER)
+  rect(s,m,89,w-2*m,1,DIM)
+  local y=99
+  local bottom=h-(s.label=="04" and 50 or 26)
+  local z=2
+  local function needed(k)
+   local count=0
+   for i=3,#p do count=count+#wrap(p[i],math.floor((w-2*m)/(6*k)))*(8*k+2)+5 end
+   return count
   end
-  local fy=h-19*z
-  rect(s,m,fy,w-2*m,1,DIM)
-  txt(s,string.format("%02d/%02d  //  ARQUIVO HISTORICO",s.index,#s.pages),m,fy+5*z,z,DIM)
+  if needed(z)>bottom-y then z=1 end
+  for i=3,#p do
+   for _,line in ipairs(wrap(p[i],math.floor((w-2*m)/(6*z)))) do
+    txt(s,line,m,y,z,c);y=y+8*z+2
+   end
+   y=y+5
+  end
+  rect(s,m,bottom,w-2*m,1,DIM)
+  txt(s,string.format("%02d/%02d // ARQUIVO HISTORICO",s.index,#s.pages),m,bottom+5,1,DIM)
+  if s.label=="04" then button(s,m,h-29,w-2*m,21,"ACESSO RESTRITO","access") end
  end
- -- restrained CRT scan lines and fixed dead pixels
- -- No destructive scanline overlay.
- for _,p in ipairs(s.dead) do rect(s,math.floor(p[1]*w),math.floor(p[2]*m),1,1,0x000000) end
  if mode=="glitch" then
-  for i=1,7 do rect(s,math.random(0,w-1),math.random(0,h-1),math.random(8,math.max(8,math.floor(w/3))),math.random(1,3),DIM) end
+  for i=1,4 do rect(s,m,math.random(34,41),math.random(8,70),1,DIM) end
  end
  s.g.sync()
 end
@@ -187,7 +205,7 @@ while true do
   elseif s.g then
    safe(s,function()
     if s.mode~="normal" and now>=s.untilTime then s.mode="normal";paint(s,"normal")
-    elseif s.mode=="normal" then
+    elseif s.mode=="normal" and not s.access then
      if now>=s.nextPage then s.index=s.index%#s.pages+1;s.nextPage=now+20;paint(s,"normal")
      elseif now>=s.nextFault then
       local modes={"off","dim","glitch"};s.mode=modes[math.random(1,3)]
@@ -197,5 +215,25 @@ while true do
    end)
   end
  end
- sleep(.25)
+ local timer=os.startTimer(.25)
+ while true do
+  local ev,n,x,y=os.pullEvent()
+  if ev=="timer" and n==timer then break end
+  if ev=="monitor_touch" or ev=="cce_gpu_touch" or ev=="gpu_touch" then
+   local s=sets[1]
+   if s.g and n==s.name and type(x)=="number" and type(y)=="number" then
+    for _,b in ipairs(s.buttons or {}) do
+     if x>=b[1] and x<b[1]+b[3] and y>=b[2] and y<b[2]+b[4] then
+      local k=b[5]
+      if k=="access" then s.access="pin";s.pin="";s.denied=false
+      elseif k=="back" then s.access=nil;s.nextPage=os.clock()+20
+      elseif k=="LIMPAR" then s.pin="";s.denied=false
+      elseif k=="OK" then if s.pin=="07092333" then s.access="ok" else s.pin="";s.denied=true end
+      elseif s.access=="pin" and #s.pin<8 then s.pin=s.pin..k;s.denied=false end
+      s.mode="normal";safe(s,function() paint(s,"normal") end);break
+     end
+    end
+   end
+  end
+ end
 end
