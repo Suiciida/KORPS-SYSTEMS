@@ -80,7 +80,7 @@ local function logo(s,x,y,w)
  end
 end
 
--- UNIT 002 VITALS v1.0 / fictional telemetry
+-- UNIT 002 VITALS v1.1 / fictional telemetry
 local profiles={
  [65]={"NERINE VIOLETA","01",24,18.2,88,12},
  [66]={"LILLAC","04",21,17.8,86,10},
@@ -141,9 +141,14 @@ end
 local wakePath="unit002_awake.state"
 local wakeStart=nil
 local wakeElapsed=0
+local wakeArmed=true
+local resetPending=false
 if fs.exists(wakePath) then local f=fs.open(wakePath,"r");wakeStart=tonumber(f.readAll());f.close() end
 local function checkWake()
- if redstone.getInput("bottom") and not wakeStart then
+ local high=redstone.getInput("bottom")
+ if not high then wakeArmed=true end
+ if high and wakeArmed and not wakeStart then
+  wakeArmed=false
   wakeStart=os.epoch("utc")
   local f=assert(fs.open(wakePath,"w"));f.write(tostring(wakeStart));f.close()
  end
@@ -176,7 +181,7 @@ local function draw(s)
  local neural=p[6]+math.floor(35*progress)
  R(0,0,256,256,BG)
  if w<128 or h<128 then
-  local lines=robot and {"POD-04","LILLAC","CORE 24HZ","TEMP 17.8","PWR 86%","HIBERNACAO"} or {p[2].." CC"..id,dual and "LIEBE" or (id==65 and "NERINE" or id==66 and "LILLAC" or "LIV EMOTT"),"BPM "..bpm,dual and "H2 "..bpm2 or string.format("T %.1f",temp),"O2 "..spo,awake and "RECUP." or "CRIO"}
+  local lines=robot and {"POD-04","LILLAC","CORE 24HZ","TEMP 17.8","PWR "..spo.."%",ready and "ATIVA" or awake and "REATIVACAO" or "HIBERNACAO"} or {p[2].." CC"..id,dual and "LIEBE" or (id==65 and "NERINE" or id==66 and "LILLAC" or "LIV EMOTT"),"BPM "..bpm,dual and "H2 "..bpm2 or string.format("T %.1f",temp),"O2 "..spo,awake and "RECUP." or "CRIO"}
   for i,v in ipairs(lines) do txt(s,v:sub(1,math.floor(w/6)),1,(i-1)*9,1,GREEN) end
   s.g.sync();return
  end
@@ -237,4 +242,26 @@ local function wakeLoop()
  checkWake()
  while true do os.pullEvent("redstone");checkWake() end
 end
-parallel.waitForAny(renderLoop,wakeLoop)
+local function adminLoop()
+ print("ADM: R = reset | Y = confirmar | N = cancelar")
+ while true do
+  local _,ch=os.pullEvent("char")
+  ch=ch:lower()
+  if ch=="r" then
+   resetPending=true
+   print("Resetar POD 01-04? Y/N")
+  elseif resetPending and ch=="y" then
+   resetPending=false
+   if fs.exists(wakePath) then fs.delete(wakePath) end
+   wakeStart=nil
+   wakeElapsed=0
+   wakeArmed=not redstone.getInput("bottom")
+   print("RESET OK / CRIOGENIA ATIVA")
+   print("Aguardando novo sinal bottom.")
+  elseif resetPending and ch=="n" then
+   resetPending=false
+   print("Reset cancelado.")
+  end
+ end
+end
+parallel.waitForAny(renderLoop,wakeLoop,adminLoop)
