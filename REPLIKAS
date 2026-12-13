@@ -271,6 +271,16 @@ if ({...})[1]=='gpu-diagnostico' then
  end
  return
 end
+if ({...})[1]=='cce-check' then
+ for _,n in ipairs(peripheral.getNames()) do
+  if peripheral.hasType(n,'cce_gpu') then local g=peripheral.wrap(n); pcall(g.refreshSize); print(n..' '..textutils.serialize({g.getSize()}))
+  elseif peripheral.hasType(n,'directgpu') then local g=peripheral.wrap(n); print(n..' displays: '..#g.listDisplays()) end
+ end
+ local count=0; for n in pairs(G.cfg) do if n~='back' then count=count+1 end end
+ print('Vinculos minis: '..count)
+ if fs.exists('replikas_gpu.log') then local f=fs.open('replikas_gpu.log','r'); local lines={}; while true do local l=f.readLine(); if not l then break end; lines[#lines+1]=l end; f.close(); for i=math.max(1,#lines-5),#lines do print(lines[i]) end end
+ return
+end
 if ({...})[1]=='gpu-clear-main' then G.clearMain(); print('Tela principal removida; minis preservados'); return end
 if ({...})[1]=='cce-main' then local n=({...})[2]; assert(n and peripheral.hasType(n,'cce_gpu'),'GPU invalida'); local f=assert(fs.open('replikas_main_cce.cfg','w')); f.writeLine(n); f.close(); print('GPU principal: '..n); return end
 if G.setup({...}) then return end
@@ -287,7 +297,7 @@ local function connectMain()
  v.setTextScale(.5); v.setPaletteColor(colors.black,0x080e14); v.setPaletteColor(colors.gray,0x263745); v.setPaletteColor(colors.cyan,0xb9e6f4)
  return v
 end
-m=connectMain()
+m=offlineMain()
 m.setTextScale(0.5)
 m.setPaletteColor(colors.black,0x080e14); m.setPaletteColor(colors.gray,0x263745); m.setPaletteColor(colors.cyan,0xb9e6f4)
 local W,H=m.getSize()
@@ -1444,7 +1454,7 @@ local lastNumbering=0
 local function drawMinis(live)
  if setupPaused then return end
  local byCapsule={}; for _,r in ipairs(live) do local k=tostring(tonumber(r.capsule) or r.capsule); if byCapsule[k] then byCapsule[k]=false elseif byCapsule[k]==nil then byCapsule[k]=r end end
- local names=miniNames(); if #names==0 then return end; -- Explicit enrollment only.
+ local names=miniNames(); if #names==0 then gpuLog('minis','discovery','Nenhum monitor detectado'); return end; -- Explicit enrollment only.
  local occupied,empty={},{}; for _,n in ipairs(names) do if byCapsule[tostring(tonumber(links[n]) or '')] or flash[n] or setupAck[n] then occupied[#occupied+1]=n else empty[#empty+1]=n end end
  local batch={}; for k=1,math.min(3,#occupied) do occupiedCursor=occupiedCursor%#occupied+1; batch[#batch+1]=occupied[occupiedCursor] end
  for k=1,math.min(1+(#occupied==0 and 2 or 0),#empty) do miniCursor=miniCursor%#empty+1; batch[#batch+1]=empty[miniCursor] end
@@ -1536,13 +1546,13 @@ telemetry=function()
  for i,r in ipairs(db) do local v={}; for k,x in pairs(r) do v[k]=x end; if v.bpm>0 then v.bpm=math.max(1,v.bpm+math.floor(2*math.sin(t/3+i)+0.5)) end; v.temp=v.temp+math.floor(1.5*math.sin(t/8+i)+0.5); records[i]=v end
  return records
 end
-local function display() while true do local timer=os.startTimer(0.10); frame=frame+1; if not setupPaused then
- if frame%30==1 then
+local function display() while true do local timer=os.startTimer(0.10); frame=frame+1; local miniOK,miniErr=pcall(drawMinis,telemetry()); if not miniOK then gpuLog('minis','draw',miniErr) end; if not setupPaused then
+ if frame%30==15 then
   if not m.offline then local ok,pw,ph=pcall(m.pixelSize); if not ok or type(pw)~='number' or type(ph)~='number' or pw<=0 or ph<=0 then m=offlineMain() end end
   if m.offline then m=connectMain() end
  end
  if frame%8==1 and not m.offline then local ok,err=pcall(draw); if not ok then gpuLog(MAIN,'draw',err); m=offlineMain() end end
- end; drawMinis(telemetry()); while true do local e,a,b,c=os.pullEvent(); if e=='timer' and a==timer then break elseif e=='peripheral' or e=='peripheral_detach' then miniCache[a]=nil; miniGPU[a]=nil; G.forget(a) elseif ((e=='monitor_touch' and a==MAIN) or (e=='cce_monitor_touch' and a==m.cceName)) and not m.offline and not touchPick and not setupPaused then local x,y; if e=='cce_monitor_touch' then local pw,ph=m.pixelSize(); x,y=(b-1)*820/pw,(c-1)*243/ph; b,c=math.floor(x*W/820)+1,math.floor(y*H/243)+1 else x,y=(b-.5)*820/W,(c-.5)*243/H end; if #graphicHits>0 then for _,h in ipairs(graphicHits) do if x>=h[1] and x<h[1]+h[3] and y>=h[2] and y<h[2]+h[4] then h[5](); break end end else for _,h in ipairs(hits) do if b>=h[1] and b<=h[2] and c==h[3] then h[4](); break end end end; draw() end end end end
+ end; while true do local e,a,b,c=os.pullEvent(); if e=='timer' and a==timer then break elseif e=='peripheral' or e=='peripheral_detach' then miniCache[a]=nil; miniGPU[a]=nil; G.forget(a) elseif ((e=='monitor_touch' and a==MAIN) or (e=='cce_monitor_touch' and a==m.cceName)) and not m.offline and not touchPick and not setupPaused then local x,y; if e=='cce_monitor_touch' then local pw,ph=m.pixelSize(); x,y=(b-1)*820/pw,(c-1)*243/ph; b,c=math.floor(x*W/820)+1,math.floor(y*H/243)+1 else x,y=(b-.5)*820/W,(c-.5)*243/H end; if #graphicHits>0 then for _,h in ipairs(graphicHits) do if x>=h[1] and x<h[1]+h[3] and y>=h[2] and y<h[2]+h[4] then h[5](); break end end else for _,h in ipairs(hits) do if b>=h[1] and b<=h[2] and c==h[3] then h[4](); break end end end; draw() end end end end
 local function network()
  while true do
   openLink()
